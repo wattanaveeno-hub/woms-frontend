@@ -67,7 +67,8 @@ export default function QueueItemExtras({
       ) : null}
       {item.pmMode === "RENTAL" ? (
         <Grid size={{ xs: 6, sm: 2 }}>
-          <TextField fullWidth size="small" label="ระยะสัญญา (ปี)" inputProps={{ inputMode: "numeric" }} value={item.pmYears || ""} onChange={(ev) => onChange({ pmYears: n(ev.target.value) })} error={!!e("pmYears")} helperText={e("pmYears")} />
+          {/* FB-29: PM เช่า กรอกระยะสัญญาเป็นเดือน */}
+          <TextField fullWidth size="small" label="ระยะสัญญา (เดือน)" inputProps={{ inputMode: "numeric", "data-testid": `queue-item-pm-months-${index}` }} value={item.pmMonths || (item.pmYears ? item.pmYears * 12 : "") || ""} onChange={(ev) => onChange({ pmMonths: n(ev.target.value), pmYears: 0 })} error={!!(e("pmMonths") || e("pmYears"))} helperText={e("pmMonths") ?? e("pmYears") ?? (item.pmYears && !item.pmMonths ? `เดิม ${item.pmYears} ปี` : undefined)} />
         </Grid>
       ) : null}
       {item.pmMode ? (

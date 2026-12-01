@@ -440,6 +440,8 @@ function DraftEditor({ queue, onChanged }: { queue: ServiceQueue; onChanged: (q:
             const saved = await sqApi.saveDraft(queue.id, queue.version, values);
             const q = await sqApi.submitDraft(queue.id, saved.version);
             toast.success(`ส่งคิว ${q.queueNo} แล้ว — รอ Admin จัดช่าง`);
+            const dup = (q as any).possibleDuplicates as string[] | undefined;
+            if (dup?.length) toast.error(`คิวนี้อาจซ้ำกับ ${dup.join(", ")} — ตรวจแล้วยกเลิกคิวที่ไม่ต้องใช้`);
             window.dispatchEvent(new Event("woms:queue-changed"));
             onChanged(null);
           } catch (e) {
@@ -667,6 +669,19 @@ function ServiceQueueDetailInner() {
               />
             ) : null}
             <QueueStatusChip status={q.status} mode={q.mode} />
+            {(q as any).carryOverFromJobId ? (
+              // FB-23: คิวที่ระบบเปิดจากเครื่องที่ช่างแจ้งว่าดำเนินงานไม่ได้
+              <Chip
+                size="small"
+                color="error"
+                component={Link}
+                href={`/jobs/${(q as any).carryOverFromJobId}`}
+                clickable
+                label={`↻ ต่อจาก ${(q as any).carryOverFromJobId} — ${(q as any).carryOverReason ?? ""}`}
+                data-testid="queue-carryover"
+              />
+            ) : null}
+            {(q as any).possibleDuplicates?.length ? <Chip size="small" color="warning" label={`อาจซ้ำ ${(q as any).possibleDuplicates.join(", ")}`} /> : null}
             {q.sourceLabel ? <Chip size="small" color="info" label={`${q.sourceLabel}${q.pmMonth ? ` · เดือน ${q.pmMonth}` : ""}${q.pmDueDate ? ` · ครบกำหนด ${fmtDate(q.pmDueDate)}` : ""}`} /> : null}
           </Stack>
         }
@@ -844,7 +859,7 @@ function ServiceQueueDetailInner() {
                   ),
                 ],
                 ["ประเภทงาน", typeLabel(q.jobType)],
-                ["ประเภทลูกค้า", q.customerType === "IN" ? "ลูกค้าใน" : q.customerType === "OUT" ? "ลูกค้านอก" : "—"],
+                ["ประเภทลูกค้า", q.customerType === "IN" ? "เครื่อง ETE" : q.customerType === "OUT" ? "เครื่องลูกค้า" : "—"],
                 ["เซลล์เจ้าของงาน", q.ownerSaleName || "— (Admin ดำเนินการ)"],
                 ["ผู้เปิดคิว", `${q.createdByName} · ${bangkokTime(q.createdAt)}`],
                 ["ช่างผู้รับผิดชอบ", q.techName || "ยังไม่จัดช่าง"],

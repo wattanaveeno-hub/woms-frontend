@@ -189,7 +189,7 @@ export default function SalesDashboardPage() {
             {(data.followJobs ?? []).map((j: any) => (
               <Typography key={j.jobId} variant="body2" data-testid="sd-follow">
                 <Link href={`/jobs/${encodeURIComponent(j.jobId)}`}>{j.jobId}</Link> · {j.customerName || j.jobName} ·{" "}
-                {j.status === "HOLD" ? `พักงาน: ${j.holdReason}${j.followUpDate ? ` · ติดตาม ${j.followUpDate}` : ""}` : `ส่งแล้วรอติดตั้ง ${j.deliveredNotInstalled.map((x: any) => x.serial).join(", ")}`}
+                {j.status === "HOLD" ? `พักงาน: ${j.holdReason}${j.followUpDate ? ` · ติดตาม ${fmtDate(j.followUpDate)}` : ""}` : `ส่งแล้วรอติดตั้ง ${j.deliveredNotInstalled.map((x: any) => x.serial).join(", ")}`}
                 {j.queueId ? <> · <Link href={`/service-queue/${j.queueId}`}>คิว/แชท</Link></> : null}
               </Typography>
             ))}

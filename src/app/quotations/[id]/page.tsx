@@ -426,7 +426,7 @@ export default function QuotationDetailPage() {
                   <Typography key={r.revision} variant="body2">
                     Rev.{r.revision} · {quotationStatusLabel[r.status]} · ยอด {fmtMoney(r.total)} บาท · {r.lines.length} รายการ
                     {r.sentAt ? ` · ส่ง ${bangkokDateTime(r.sentAt)}` : ""}
-                    {r.approval ? ` · ลูกค้า${r.approval.result === "ACCEPTED" ? "อนุมัติ" : "ไม่อนุมัติ"} ${r.approval.date}` : ""}
+                    {r.approval ? ` · ลูกค้า${r.approval.result === "ACCEPTED" ? "อนุมัติ" : "ไม่อนุมัติ"} ${fmtDate(r.approval.date)}` : ""}
                     {r.statusReason ? ` · ${r.statusReason}` : ""} · เก็บเมื่อ {bangkokDateTime(r.archivedAt)} โดย {r.archivedBy || "—"}
                   </Typography>
                 ))}

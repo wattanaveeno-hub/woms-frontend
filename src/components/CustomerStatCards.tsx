@@ -5,6 +5,7 @@
 //   ยอดค้างชำระ = ผลรวม overdueAmount ของสัญญาลูกค้ารายนี้ (กติกาเดียวกับ Dashboard · DEF-02)
 //   PM ถัดไป    = เครื่องที่ pmDaysLeft น้อยที่สุด (backend คำนวณ)
 //   งานเปิดอยู่  = GET /api/jobs?status=OPEN (ขอบเขตตามสิทธิ์ของ backend) แล้วนับเฉพาะ customerId ของลูกค้ารายนี้
+import { fmtDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/AuthContext";
@@ -50,7 +51,7 @@ export default function CustomerStatCards({ partnerId, equipmentCount }: { partn
         .then((r) => {
           if (!alive) return;
           const mine = r.jobs.filter((j) => j.customerId === partnerId);
-          setJobs({ total: mine.length, first: mine[0] ? `${mine[0].jobName}${mine[0].jobDate ? ` · ${mine[0].jobDate}` : ""}` : undefined });
+          setJobs({ total: mine.length, first: mine[0] ? `${mine[0].jobName}${mine[0].jobDate ? ` · ${fmtDate(mine[0].jobDate)}` : ""}` : undefined });
         })
         .catch(() => alive && setJobs(null));
     return () => {

@@ -6,6 +6,11 @@ export function lineIsDone(l: Pick<JobEquipmentLine, "result">): boolean {
   return l.result === "DONE";
 }
 
+/** FB-23: เครื่องที่ช่างแจ้งว่าดำเนินงานไม่ได้ (ย้ายไปคิวใหม่) — ไม่ขวางการปิดใบงาน */
+export function lineCannotService(l: { result?: string; cannotService?: boolean }): boolean {
+  return l.result === "FAILED" && l.cannotService === true;
+}
+
 /** แถว 7: ส่วน SN ครบเมื่อมีรูป SN หรือเลขใบส่งสินค้า/IV อ้างอิง */
 export function lineHasSnEvidence(l: { snPhotos?: string[]; noSnRef?: { docNo?: string } | null }): boolean {
   return (l.snPhotos ?? []).length > 0 || Boolean(l.noSnRef && (l.noSnRef.docNo ?? "").trim());

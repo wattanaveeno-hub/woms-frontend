@@ -185,6 +185,17 @@ export default function QueueBoard({ rows, onChanged }: { rows: ServiceQueue[]; 
                     </Typography>
                     <Typography variant="body2">
                       {typeLabel(r.jobType)} · {queueNoLabel(r)}
+                      {(r as any).carryOverFromJobId ? (
+                        // FB-23: สัญลักษณ์พิเศษ — คิวที่ระบบเปิดจากเครื่องที่ดำเนินงานไม่ได้ในใบงานเดิม
+                        <Box component="span" sx={{ ml: 0.75, px: 0.75, borderRadius: 1, bgcolor: "#fde7e6", color: "#b3261e", fontWeight: 700, fontSize: 12 }} data-testid="queue-carryover-chip">
+                          ↻ ต่อจาก {(r as any).carryOverFromJobId}
+                        </Box>
+                      ) : null}
+                      {(r as any).possibleDuplicates?.length ? (
+                        <Box component="span" sx={{ ml: 0.75, px: 0.75, borderRadius: 1, bgcolor: "#fff1cc", color: "#8a5606", fontWeight: 700, fontSize: 12 }} data-testid="queue-dup-chip">
+                          อาจซ้ำ {(r as any).possibleDuplicates.join(", ")}
+                        </Box>
+                      ) : null}
                       {r.ownerSaleName ? ` · เซลล์ ${r.ownerSaleName}` : ""}
                     </Typography>
                     {/* UAT2-13: คิวเลื่อนงาน (มี JN เดิม) แสดง JN ชัดบนการ์ด */}

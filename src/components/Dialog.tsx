@@ -149,6 +149,9 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
         open={!!state}
         onClose={cancel}
         fullScreen={fullScreen}
+        // ช่องข้อความยาว (เหตุผล/หมายเหตุ) ให้กว้างเต็ม dialog — เดิมกล่องแคบพิมพ์ลำบาก
+        fullWidth={promptOpts?.type === "textarea"}
+        maxWidth="sm"
         aria-labelledby="dlg-title"
         aria-describedby={o?.message ? "dlg-msg" : undefined}
       >
@@ -175,7 +178,7 @@ export function DialogProvider({ children }: { children: React.ReactNode }) {
                   label={promptOpts.label}
                   required={promptOpts.required}
                   select={!!promptOpts.options}
-                  fullWidth={!!promptOpts.options}
+                  fullWidth={!!promptOpts.options || inputType === "textarea"}
                   type={inputType === "textarea" ? "text" : inputType}
                   multiline={inputType === "textarea"}
                   minRows={inputType === "textarea" ? 3 : undefined}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { bangkokDateTime } from "@/lib/date";
 import type { SalesTeamView } from "@/lib/api";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/AuthContext";
@@ -448,7 +449,7 @@ export default function UsersPage() {
     const d = new Date(u.lastLoginAt);
     const txt = Number.isNaN(d.getTime())
       ? "—"
-      : d.toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
+      : bangkokDateTime(d); // FB-10
     const dev = u.lastLoginDevice === "mobile" ? "มือถือ" : u.lastLoginDevice === "desktop" ? "คอมพิวเตอร์" : "";
     return (
       <Box>

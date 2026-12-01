@@ -253,7 +253,7 @@ export default function JobWorkflowPanel({
           </Typography>
           <Typography variant="body2">
             เหตุผล: {lastSalesPostpone.reason}
-            {lastSalesPostpone.preferredDate ? ` · ลูกค้าต้องการ ${lastSalesPostpone.preferredDate}${lastSalesPostpone.preferredTime ? ` ${lastSalesPostpone.preferredTime}` : ""}` : ""} · แจ้งเมื่อ {bangkokDateTime(lastSalesPostpone.at)}
+            {lastSalesPostpone.preferredDate ? ` · ลูกค้าต้องการ ${fmtDate(lastSalesPostpone.preferredDate)}${lastSalesPostpone.preferredTime ? ` ${lastSalesPostpone.preferredTime}` : ""}` : ""} · แจ้งเมื่อ {bangkokDateTime(lastSalesPostpone.at)}
           </Typography>
           {canRequeue || canHold ? (
             <Typography variant="body2" sx={{ mt: 0.5 }}>

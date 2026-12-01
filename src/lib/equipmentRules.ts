@@ -93,6 +93,7 @@ export interface PmPlanInput {
   pmIntervalMonths?: number;
   pmMode?: "" | "RENTAL" | "PACKAGE";
   pmRentalYears?: number;
+  pmRentalMonths?: number;
   pmPackageRoundsTotal?: number;
   pmPackageRemaining?: number;
 }
@@ -103,7 +104,7 @@ export function pmPlanRows(e: PmPlanInput): [string, string][] {
   const mode = e.pmMode ?? "";
   rows.push(["ประเภท PM", mode === "RENTAL" ? "เช่า" : mode === "PACKAGE" ? "แถม (Package)" : "ไม่ระบุ"]);
   if (mode === "RENTAL") {
-    rows.push(["ระยะสัญญา (ปี)", e.pmRentalYears ? `${e.pmRentalYears} ปี` : "—"]);
+    rows.push(["ระยะสัญญา", rentalTermText(e.pmRentalMonths, e.pmRentalYears)]);
   }
   if (mode === "PACKAGE") {
     rows.push(["จำนวนรอบ PM แถม", `${e.pmPackageRoundsTotal ?? 0} รอบ`]);
@@ -116,7 +117,7 @@ export function pmPlanRows(e: PmPlanInput): [string, string][] {
 /** สรุปบรรทัดเดียว เช่น "Package · 4 รอบ · เหลือ 3" */
 export function pmPlanSummary(e: PmPlanInput): string {
   if (e.pmMode === "PACKAGE") return `Package · ${e.pmPackageRoundsTotal ?? 0} รอบ · เหลือ ${e.pmPackageRemaining ?? 0}`;
-  if (e.pmMode === "RENTAL") return `เช่า${e.pmRentalYears ? ` · ${e.pmRentalYears} ปี` : ""}`;
+  if (e.pmMode === "RENTAL") return `เช่า${e.pmRentalMonths || e.pmRentalYears ? ` · ${rentalTermText(e.pmRentalMonths, e.pmRentalYears)}` : ""}`;
   return "";
 }
 
@@ -142,4 +143,12 @@ export function alertSortValue(e: AlertInput): number {
     (e.pmStatus === "OVERDUE" ? 4 : e.pmStatus === "DUE_SOON" ? 2 : 0) +
     (e.needsSerial ? 1 : 0)
   );
+}
+
+/** FB-29: ระยะสัญญาเช่า — เดือน (ใหม่) หรือ ปี (ข้อมูลเดิม) · ซ้ำกับ jobLineRules เพราะไฟล์นี้ทดสอบด้วย node --test (ไม่ import ข้ามไฟล์ตอนรัน) */
+function rentalTermText(months?: number, years?: number): string {
+  const m = Number(months ?? 0) || 0;
+  if (m > 0) return `${m} เดือน`;
+  const y = Number(years ?? 0) || 0;
+  return y > 0 ? `${y} ปี` : "—";
 }

@@ -1,5 +1,6 @@
 "use client";
 import { WomsPermissionGate } from "@/components/woms/WomsPermissionGate";
+import { bangkokDateTime } from "@/lib/date";
 
 // ---------------------------------------------------------------------------
 // CR-CH01 (CF v1.1 §8 · AC15) — จัดการทีมเซลล์และกลุ่มแชท (ผู้มีสิทธิ์ chat:moderate)
@@ -198,7 +199,7 @@ function GroupManagePageInner() {
         <DialogContent>
           {(history?.items ?? []).map((ev, i) => (
             <Typography key={i} variant="body2" sx={{ mb: 1 }} data-testid="gm-event">
-              {new Date(ev.at).toLocaleString("th-TH")} · {ev.actorName} · {ACTION_LABEL[ev.action] ?? ev.action}
+              {bangkokDateTime(ev.at)} · {ev.actorName} · {ACTION_LABEL[ev.action] ?? ev.action}
               {memberDiff(ev)}
               {ev.reason ? ` · เหตุผล: ${ev.reason}` : ""}
             </Typography>

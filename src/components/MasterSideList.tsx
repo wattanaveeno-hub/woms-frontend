@@ -28,6 +28,8 @@ export function MasterSideList({ current }: { current: string }) {
     ...MASTER_SIDE_KINDS.map((k) => ({ href: `/master/${k}`, label: masterLabel[k], count: counts[k] })),
     { href: "/master/equipment-models", label: "รุ่นเครื่อง →", count: undefined },
     { href: "/master/warranty-presets", label: "โปรไฟล์ประกัน →", count: undefined },
+    // FB-09: ผู้จัดจำหน่าย = คู่ค้าประเภทผู้จัดจำหน่าย (ใช้ในหน้ารับเครื่องเข้าคลัง)
+    { href: "/partners?type=SUPPLIER", label: "ผู้จัดจำหน่าย →", count: undefined },
   ];
   return (
     <Paper

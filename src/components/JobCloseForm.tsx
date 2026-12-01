@@ -24,7 +24,7 @@ import MenuItem from "@mui/material/MenuItem";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { useAuth } from "@/lib/AuthContext";
 import { useDialog } from "@/components/Dialog";
-import { closeReasons, lineHasSnEvidence, lineIsDone, linesMissingInstallDate } from "@/lib/closeRules";
+import { closeReasons, lineCannotService, lineHasSnEvidence, lineIsDone, linesMissingInstallDate } from "@/lib/closeRules";
 import { isInstallType } from "@/lib/installType";
 import { bangkokToday, fmtDate } from "@/lib/date";
 
@@ -312,8 +312,30 @@ export default function JobCloseForm({ busy, onSubmit, onError, jobId, lines = [
     const st = storeCounts[id] ?? { SN: 0, WORK: 0 };
     return { sn: !lineHasSnEvidence({ snPhotos: e.sn, noSnRef: l?.noSnRef }) && st.SN < 1, work: e.work.length + st.WORK < 1 };
   };
-  const incomplete = machines.filter((l) => missingOf(l.id).sn || missingOf(l.id).work);
-  const pending = allLines.filter((l) => !lineIsDone(rowOf(l.id) ?? l));
+  // FB-23: เครื่องที่แจ้งว่าดำเนินงานไม่ได้ ไม่ต้องมีหลักฐาน และไม่ขวางการปิดใบงาน
+  const skipped = (id: string) => lineCannotService((rowOf(id) ?? {}) as any);
+  const incomplete = machines.filter((l) => !skipped(l.id) && (missingOf(l.id).sn || missingOf(l.id).work));
+  const pending = allLines.filter((l) => !lineIsDone(rowOf(l.id) ?? l) && !skipped(l.id));
+  const cannotService = async (lineId: string, serial: string) => {
+    if (!jobId) return;
+    const reason = await dialog.prompt({
+      title: `เครื่อง ${serial || ""} ดำเนินงานไม่ได้`,
+      label: "เหตุผล (บันทึกใน log และส่งต่อคิวใหม่)",
+      type: "textarea",
+      required: true,
+      confirmLabel: "ยืนยัน — ย้ายไปเปิดคิวใหม่",
+    });
+    if (!reason?.trim()) return;
+    setSavingLine(lineId);
+    try {
+      const r = await api.cannotServiceJobLine(jobId, lineId, reason.trim());
+      patchRow(r);
+    } catch (e) {
+      onError?.(e instanceof ApiError ? e.message : "บันทึกไม่สำเร็จ");
+    } finally {
+      setSavingLine(null);
+    }
+  };
 
   // รายละเอียดงานที่ทำรายเครื่อง — ต้องกรอกก่อนกด "บันทึกเครื่องนี้เสร็จ" (เก็บเป็น resultNote ของเครื่อง)
   const [lineNotes, setLineNotes] = useState<Record<string, string>>({});
@@ -625,10 +647,24 @@ export default function JobCloseForm({ busy, onSubmit, onError, jobId, lines = [
                     {l.needsSerial ? <Chip size="small" color="warning" variant="outlined" label="ยังไม่มี SN จริง" /> : null}
                     {done ? (
                       <Chip size="small" color="success" icon={<CheckCircleIcon />} label={`เสร็จแล้ว${row.completedBy ? ` · ${row.completedBy}` : ""}`} />
+                    ) : lineCannotService(row as any) ? (
+                      // FB-23: สัญลักษณ์พิเศษ — ย้ายไปคิวใหม่
+                      <Chip size="small" color="error" label={`ดำเนินงานไม่ได้${(row as any).carryOverQueueNo ? ` → คิว ${(row as any).carryOverQueueNo}` : ""}`} data-testid={`line-cannot-${l.id}`} />
                     ) : (
                       <Chip size="small" variant="outlined" label="ยังไม่เสร็จ" />
                     )}
                   </Stack>
+                  {lineCannotService(row as any) ? (
+                    <Alert severity="warning" sx={{ mb: 1 }}>
+                      เหตุผล: {(row as any).resultNote || "—"} · แจ้งโดย {(row as any).cannotServiceBy || "—"} — เครื่องนี้ไม่ต้องแนบรูปและไม่ขวางการปิดใบงาน
+                      {(row as any).carryOverQueueId ? (
+                        <>
+                          {" · "}
+                          <a href={`/service-queue/${(row as any).carryOverQueueId}`}>ดูคิวใหม่ {(row as any).carryOverQueueNo}</a>
+                        </>
+                      ) : " · เปิดคิวใหม่ไม่สำเร็จ — แจ้ง Admin เปิดคิวเอง"}
+                    </Alert>
+                  ) : null}
                   {/* D-16: เครื่องที่บันทึกเสร็จแล้วยังแก้รูปได้จนกว่าจะปิดงาน (หลักฐานต้องครบ — เซิร์ฟเวอร์ตรวจ) */}
                   {(
                     <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
@@ -787,7 +823,7 @@ export default function JobCloseForm({ busy, onSubmit, onError, jobId, lines = [
                           ยกเลิกผลเครื่องนี้
                         </Button>
                       ) : null
-                    ) : (
+                    ) : lineCannotService(row as any) ? null : (
                       <Button
                         size="small"
                         variant="contained"
@@ -799,6 +835,12 @@ export default function JobCloseForm({ busy, onSubmit, onError, jobId, lines = [
                         {saving ? "กำลังบันทึก…" : "บันทึกเครื่องนี้เสร็จ"}
                       </Button>
                     )}
+                    {/* FB-23: งานหลายเครื่อง — แจ้งเครื่องที่ดำเนินงานไม่ได้ ระบบย้ายไปเปิดคิวใหม่ (ขั้นจัดช่าง) อ้างอิง JN นี้ */}
+                    {!done && !lineCannotService(row as any) && allLines.length > 1 && has("jobs:record_result") ? (
+                      <Button size="small" variant="outlined" color="error" disabled={saving} onClick={() => cannotService(l.id, l.serial)} data-testid={`line-cannot-btn-${l.id}`}>
+                        ไม่สามารถดำเนินงานได้
+                      </Button>
+                    ) : null}
                   </Stack>
                 </Paper>
               );

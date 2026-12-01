@@ -141,6 +141,13 @@ export default function MapPage() {
     return e.pmStatus === pmFilter;
   });
 
+  // FB-04 (Feedback 30/11/69): เมื่อกรองเครื่อง (สถานะ/โซน/หมวดหมู่/ประกัน/PM) ชั้นลูกค้าแสดงเฉพาะสาขาที่มีเครื่องผ่านตัวกรอง
+  //   เดิมหมุดลูกค้าทุกสาขายังขึ้นครบ ทำให้ดูเหมือนตัวกรองไม่ทำงาน
+  const equipFilterActive = !!(statusFilter || zoneFilter || categoryFilter || (view === "warranty" ? filter : pmFilter));
+  const shownSites = !equipFilterActive
+    ? sites
+    : sites.filter((x) => shown.some((e) => (e.customerId ?? "") === x.partnerId && (!(e.siteId ?? "") || e.siteId === x.siteId)));
+
   // สีหมุดตามมุมมองที่เลือก
   const colorOf = (e: Equipment) =>
     view === "pm"
@@ -213,8 +220,8 @@ export default function MapPage() {
         `<div style="font-size:13px;line-height:1.6;min-width:190px">
           <b>${esc(e.serial)}</b> · ${esc(e.model)}<br/>
           สถานะ: ${esc(equipmentStatusLabel[e.status])}<br/>
-          ประกัน Supplier: <span style="color:${COLOR[e.supplierWarrantyStatus]};font-weight:700">${esc(warrantyStatusLabel[e.supplierWarrantyStatus])}</span>${e.supplierWarrantyEnd ? ` (ถึง ${esc(e.supplierWarrantyEnd)})` : ""}<br/>
-          ประกันบริษัท (ETE): <span style="color:${COLOR[e.customerWarrantyStatus]};font-weight:700">${esc(warrantyStatusLabel[e.customerWarrantyStatus])}</span>${e.customerWarrantyEnd ? ` (ถึง ${esc(e.customerWarrantyEnd)})` : ""}<br/>
+          ประกัน Supplier: <span style="color:${COLOR[e.supplierWarrantyStatus]};font-weight:700">${esc(warrantyStatusLabel[e.supplierWarrantyStatus])}</span>${e.supplierWarrantyEnd ? ` (ถึง ${esc(fmtDate(e.supplierWarrantyEnd))})` : ""}<br/>
+          ประกันบริษัท (ETE): <span style="color:${COLOR[e.customerWarrantyStatus]};font-weight:700">${esc(warrantyStatusLabel[e.customerWarrantyStatus])}</span>${e.customerWarrantyEnd ? ` (ถึง ${esc(fmtDate(e.customerWarrantyEnd))})` : ""}<br/>
           PM: <span style="color:${PM_COLOR[e.pmStatus] ?? PM_COLOR.NOT_CONFIGURED};font-weight:700">${esc(pmStatusLabel[e.pmStatus] ?? e.pmStatus)}</span>${e.nextPmDate ? ` (ครบกำหนด ${esc(fmtDate(e.nextPmDate))})` : ""}<br/>
           ${e.needsSerial ? "<b>ยังไม่มี Serial จริง</b><br/>" : ""}
           ${e.customerName ? "ผู้ถือครอง: " + esc(e.customerName) + "<br/>" : ""}
@@ -229,7 +236,7 @@ export default function MapPage() {
     // ลูกค้า: หมุดสี่เหลี่ยมสีฟ้า (แยกจากหมุดเครื่องที่เป็นวงกลม)
     if (layers.cust && canCust) {
       const term2 = q.trim().toLowerCase();
-      sites
+      shownSites
         .filter((x) => !term2 || [x.customerName, x.customerCode, x.storeName, x.address].join(" ").toLowerCase().includes(term2))
         .forEach((x) => {
           const icon = L.divIcon({
@@ -375,7 +382,7 @@ export default function MapPage() {
             [
               ["eq", `เครื่อง · ${shown.length}`, true],
               ["tech", `ช่าง (ตำแหน่งล่าสุด) · ${techs.length}`, canTech],
-              ["cust", `ลูกค้า · ${sites.length}`, canCust],
+              ["cust", equipFilterActive ? `ลูกค้า (ที่มีเครื่องตามตัวกรอง) · ${shownSites.length}` : `ลูกค้า · ${sites.length}`, canCust],
             ] as const
           )
             .filter(([, , ok]) => ok)

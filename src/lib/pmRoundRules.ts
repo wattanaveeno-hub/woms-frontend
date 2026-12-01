@@ -199,8 +199,10 @@ export function earlyFormError(v: EarlyForm): { field: "requestType" | "planMode
 
 /** ข้อความแทนปุ่มเสนอคิว (ช่างของรอบที่ยังเสนอไม่ได้) */
 export const PROPOSE_BLOCK_TEXT: Record<string, string> = {
-  OWNER_UNCONFIRMED: "รอ Admin ยืนยันผู้ดูแลก่อนเสนอคิว",
-  NOT_DUE: "ยังไม่ถึงรอบ",
+  OWNER_UNCONFIRMED: "ส่งคิวไม่ได้: ระบบเดาผู้ดูแลจากผู้ติดตั้ง/ผู้ทำล่าสุด — รอ Admin ยืนยันผู้ดูแล",
+  /** FB-25: แถวที่ยังไม่มีช่างของรอบ/ผู้ดูแล — เดิมไม่แสดงอะไร ช่างไม่รู้ว่าทำไมไม่มีปุ่ม */
+  NO_TECH: "ส่งคิวไม่ได้: เครื่องนี้ยังไม่มีช่างผู้ดูแล — แจ้ง Admin กำหนดผู้ดูแล",
+  NOT_DUE: "ส่งคิวไม่ได้: ยังไม่ถึงรอบ",
   HAS_WORK: "",
-  STOPPED: "หยุดบริการ",
+  STOPPED: "ส่งคิวไม่ได้: หยุดบริการ",
 };

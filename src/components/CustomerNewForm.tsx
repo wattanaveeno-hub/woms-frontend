@@ -293,13 +293,13 @@ export default function CustomerNewForm({ backHref, onCreated }: { backHref: str
             )}
             <Box>
               <Typography component="div" sx={{ fontSize: 13, fontWeight: 600, color: t.slate, mb: 0.5 }}>
-                ลูกค้าใน / นอก<Box component="i" sx={{ color: t.danger, fontStyle: "normal" }}> *</Box>
+                ประเภทลูกค้า (FB-28)<Box component="i" sx={{ color: t.danger, fontStyle: "normal" }}> *</Box>
               </Typography>
-              <ToggleButtonGroup exclusive size="small" aria-label="ลูกค้าในหรือนอก" value={v.customerType} onChange={(_e, val) => val && set("customerType", val)}>
-                <ToggleButton value="IN">ใน (IN)</ToggleButton>
-                <ToggleButton value="OUT">นอก (OUT)</ToggleButton>
+              <ToggleButtonGroup exclusive size="small" aria-label="เครื่อง ETE หรือเครื่องลูกค้า" value={v.customerType} onChange={(_e, val) => val && set("customerType", val)}>
+                <ToggleButton value="IN">เครื่อง ETE</ToggleButton>
+                <ToggleButton value="OUT">เครื่องลูกค้า</ToggleButton>
               </ToggleButtonGroup>
-              <Typography sx={{ fontSize: 12, color: t.slate2, mt: 0.5 }}>นอก = เครื่องที่ไม่ได้ซื้อ/เช่าจากเรา</Typography>
+              <Typography sx={{ fontSize: 12, color: t.slate2, mt: 0.5 }}>เครื่องลูกค้า = เครื่องที่ไม่ได้ซื้อ/เช่าจาก ETE</Typography>
             </Box>
             <Box>
               <Lab htmlFor="cn-customerCode" req>รหัสลูกค้า (ไม่เกิน 8 ตัว)</Lab>

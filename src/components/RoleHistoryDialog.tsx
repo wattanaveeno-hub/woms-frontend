@@ -4,6 +4,7 @@
  *   "ย้อนการแก้นี้" / "คืนค่าตั้งต้น" เปิดหน้าแก้พร้อมร่างที่เตรียมไว้ แล้วผ่านการยืนยัน + เหตุผลแบบเดียวกับการแก้ปกติ
  */
 import { useEffect, useState } from "react";
+import { bangkokDateTime } from "@/lib/date";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -19,7 +20,7 @@ import { ChangeTag } from "@/components/PermissionPicker";
 const fmt = (iso: string) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("th-TH", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  return bangkokDateTime(d); // FB-10
 };
 
 export default function RoleHistoryDialog({

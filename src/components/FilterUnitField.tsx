@@ -29,6 +29,8 @@ export default function FilterUnitField({
   label = "เครื่องกรอง",
   fullWidth = true,
   testId,
+  error,
+  helperText,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -36,11 +38,18 @@ export default function FilterUnitField({
   label?: string;
   fullWidth?: boolean;
   testId?: string;
+  error?: boolean;
+  helperText?: string;
 }) {
   const [options, setOptions] = useState<string[]>(cache ?? []);
+  const [loaded, setLoaded] = useState(!!cache);
   useEffect(() => {
     let alive = true;
-    void loadFilterUnits().then((o) => alive && setOptions(o));
+    void loadFilterUnits().then((o) => {
+      if (!alive) return;
+      setOptions(o);
+      setLoaded(true);
+    });
     return () => {
       alive = false;
     };
@@ -61,7 +70,15 @@ export default function FilterUnitField({
           {...params}
           label={label}
           placeholder={options.length ? "เลือกหรือพิมพ์ค้นหา" : "พิมพ์รุ่นเครื่องกรอง"}
-          helperText={legacy ? "ค่านี้ไม่อยู่ในข้อมูลหลัก (เพิ่มได้ที่ ข้อมูลพื้นฐาน › เครื่องกรองน้ำ)" : undefined}
+          error={error}
+          helperText={
+            helperText ??
+            (legacy
+              ? "ค่านี้ไม่อยู่ในข้อมูลหลัก (เพิ่มได้ที่ ข้อมูลพื้นฐาน › เครื่องกรองน้ำ)"
+              : loaded && !options.length
+                ? "ยังไม่มีรายการเครื่องกรองน้ำ — Admin เพิ่มได้ที่ ข้อมูลพื้นฐาน › เครื่องกรองน้ำ"
+                : undefined)
+          }
           inputProps={{ ...params.inputProps, "data-testid": testId }}
         />
       )}

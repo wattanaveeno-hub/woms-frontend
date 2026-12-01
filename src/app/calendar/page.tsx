@@ -438,7 +438,7 @@ export default function CalendarPage() {
             </>
           ) : (
             <>
-              {narrow ? "สัปดาห์" : `แยกตาม${laneLabel}`} · <span className="mono">{from} → {to}</span>
+              {narrow ? "สัปดาห์" : `แยกตาม${laneLabel}`} · <span className="mono">{fmtDate(from)} → {fmtDate(to)}</span>
             </>
           )
         }

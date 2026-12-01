@@ -6,6 +6,7 @@
 //   ทำที่หน้าบิลเดิม (/bills/new, /bills/[id]) ซึ่งตรวจสิทธิ์ TB-02/TB-03/TB-13 อยู่แล้ว
 //   ช่างไม่มีปุ่มอนุมัติ/ออกเอกสารบัญชี/แก้ยอดหลังส่ง (ไม่มีสิทธิ์ตาม Matrix TB-04..TB-11 และ backend ตอบ 403)
 // ---------------------------------------------------------------------------
+import { fmtDate } from "@/lib/date";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Box from "@mui/material/Box";
@@ -96,8 +97,8 @@ function MobileBillsInner() {
                         <Box sx={{ flex: 1, minWidth: 0 }}>
                           <Typography sx={{ fontWeight: 700, color: urgent ? "error.main" : "text.primary" }}>{action || b.billNo}</Typography>
                           <Typography variant="body2" color="text.secondary" noWrap>
-                            <span className="mono">{b.billNo}</span> · {b.periodFrom}
-                            {b.periodTo && b.periodTo !== b.periodFrom ? `–${b.periodTo}` : ""} · {b.totals.jobCount} งาน
+                            <span className="mono">{b.billNo}</span> · {fmtDate(b.periodFrom)}
+                            {b.periodTo && b.periodTo !== b.periodFrom ? `–${fmtDate(b.periodTo)}` : ""} · {b.totals.jobCount} งาน
                           </Typography>
                           {b.reviewNote && urgent ? (
                             <Typography variant="body2" sx={{ mt: 0.5 }}>

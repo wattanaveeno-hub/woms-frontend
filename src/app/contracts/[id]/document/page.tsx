@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { fmtDate } from "@/lib/date";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -136,7 +137,7 @@ export default function ContractDocumentPage() {
               {c.installments.map((it) => (
                 <tr key={it.no}>
                   <td style={{ textAlign: "center" }}>{it.no}</td>
-                  <td style={{ textAlign: "center" }}>{it.dueDate}</td>
+                  <td style={{ textAlign: "center" }}>{fmtDate(it.dueDate)}</td>
                   <td style={{ textAlign: "right" }}>{fmtMoney(it.amount)}</td>
                 </tr>
               ))}

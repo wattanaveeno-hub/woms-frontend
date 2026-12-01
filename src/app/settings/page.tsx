@@ -35,6 +35,7 @@ const SECTIONS: { title: string; items: { href: string; title: string; sub: stri
     items: [
       { href: "/settings/company", title: "หัวเอกสารบริษัท", sub: "ชื่อ ที่อยู่ เลขผู้เสียภาษี โลโก้ บนเอกสารพิมพ์" },
       { href: "/settings/stock", title: "วิธีคิดมูลค่าสต๊อก", sub: "ถัวเฉลี่ย หรือ เข้าก่อน-ออกก่อน" },
+      { href: "/settings/bill-approval", title: "ผู้อนุมัติบิลช่าง", sub: "ใครอนุมัติบิล และใครอนุมัติจ่ายเงินหลังออกใบวางบิล" },
     ],
   },
 ];
@@ -42,6 +43,8 @@ const SECTIONS: { title: string; items: { href: string; title: string; sub: stri
 export default function SettingsPage() {
   const { has, user } = useAuth();
   const allowed = new Set(visibleGroups(navGroups(FEATURES), has, user?.role).flatMap((g) => g.links.map((l) => l.href)));
+  // FB-20: หน้าผู้อนุมัติบิลไม่อยู่ในเมนูหลัก — แสดงให้ผู้ที่เกี่ยวกับการอนุมัติบิล
+  if (has("bill:approve") || has("bill:review") || user?.role === "ceo" || user?.role === "developer") allowed.add("/settings/bill-approval");
   const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => allowed.has(i.href)) })).filter((s) => s.items.length);
 
   return (

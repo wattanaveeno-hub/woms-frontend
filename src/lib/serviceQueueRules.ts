@@ -480,6 +480,8 @@ export function queueToFormValues(
       pmRounds: i.pmRounds ?? 0,
       pmEveryMonths: i.pmEveryMonths ?? 0,
       pmYears: i.pmYears ?? 0,
+      pmMonths: i.pmMonths ?? 0,
+      ...(i.pairGroup ? { pairGroup: i.pairGroup } : {}),
     })) as QueueItemInput[],
   };
 }

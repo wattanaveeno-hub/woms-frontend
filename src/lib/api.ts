@@ -788,6 +788,12 @@ export const api = {
       `/api/jobs/${encodeURIComponent(jobId)}/equipment/${encodeURIComponent(lineId)}/result-note`,
       { method: "PUT", body: JSON.stringify({ note }) }
     ),
+  /** FB-23: ช่างแจ้งเครื่องนี้ดำเนินงานไม่ได้ → ระบบเปิดคิวใหม่ให้เครื่องนี้ */
+  cannotServiceJobLine: (jobId: string, lineId: string, reason: string) =>
+    request<JobEquipmentLine>(`/api/jobs/${encodeURIComponent(jobId)}/equipment/${encodeURIComponent(lineId)}/cannot-service`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
   reopenJobLine: (jobId: string, lineId: string, reason: string) =>
     request<JobEquipmentLine>(
       `/api/jobs/${encodeURIComponent(jobId)}/equipment/${encodeURIComponent(lineId)}/reopen`,
@@ -1158,6 +1164,10 @@ export const api = {
     return request<DashboardSummary>(`/api/dashboard/summary${suffix}`);
   },
 
+  /** FB-24: Admin ตรวจใบงานที่ช่างปิดแล้ว */
+  reviewJobClose: (id: string, note = "") =>
+    request<Job>(`/api/jobs/${encodeURIComponent(id)}/close-review`, { method: "POST", body: JSON.stringify({ note }) }),
+
   closeJob: (
     id: string,
     updatedAt: string,
@@ -1241,7 +1251,7 @@ export const api = {
     }),
 
   /** FB-03 ตัวเลือกเครื่อง: ประเภท → รุ่น → เก่า/ใหม่ → SN/รุ่น · ค้น SN ตรง ๆ ได้ */
-  equipmentPicker: (params: { machineType?: string; model?: string; condition?: "" | "NEW" | "USED"; q?: string; serialState?: "" | "REAL" | "TEMP"; limit?: number; availableOnly?: "1"; customerId?: string; siteId?: string } = {}) => {
+  equipmentPicker: (params: { machineType?: string; model?: string; condition?: "" | "NEW" | "USED" | "DEMO"; q?: string; serialState?: "" | "REAL" | "TEMP"; limit?: number; availableOnly?: "1"; customerId?: string; siteId?: string } = {}) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") q.set(k, String(v));
     const s = q.toString();
@@ -1268,7 +1278,7 @@ export const api = {
       dealType?: "SALE" | "RENTAL";
       companyWarranty?: WarrantyStatus;
       /** MOM-32: สภาพเครื่อง ใหม่/เก่า */
-      condition?: "NEW" | "USED";
+      condition?: "NEW" | "USED" | "DEMO";
       /** OD-QT-01: ค้นเครื่องของลูกค้า/สาขา (backend รองรับอยู่แล้ว) */
       customerId?: string;
       siteId?: string;
@@ -1653,6 +1663,14 @@ export const api = {
     return request<CustomerCodeCheck>(`/api/partners/code-check${suffix}`);
   },
 
+
+  /** FB-06: ตัวเลขรอดำเนินการบนเมนู (key = href ของเมนู) */
+  navCounts: () => request<{ counts: Record<string, number> }>("/api/meta/nav-counts"),
+
+  /** FB-09: ผู้จัดจำหน่ายสำหรับหน้ารับเครื่อง (id/ชื่อ) — ไม่ต้องมีสิทธิ์ดูคู่ค้า */
+  listSuppliers: () => request<{ items: { id: string; name: string; type: PartnerType }[]; count: number }>("/api/partners/suppliers"),
+  quickCreateSupplier: (name: string) =>
+    request<{ id: string; name: string; type: PartnerType; existed: boolean }>("/api/partners/suppliers/quick", { method: "POST", body: JSON.stringify({ name }) }),
 
   createPartner: (values: PartnerFormValues) =>
     request<Partner>("/api/partners", { method: "POST", body: JSON.stringify(values) }),

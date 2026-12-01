@@ -4,6 +4,7 @@
 // ระบบวางบิลช่าง (BILL-FN-001..014)
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useState } from "react";
+import { fmtDate } from "@/lib/date";
 import DateField from "@/components/DateField";
 import Link from "next/link";
 import { api, ApiError, downloadFile } from "@/lib/api";
@@ -49,7 +50,7 @@ function STAGE_OF(st: BillStatus): StageKey | "CANCELLED" {
   if (st === "DRAFT") return "DRAFT";
   if (st === "SUBMITTED" || st === "UNDER_REVIEW" || st === "ON_HOLD") return "REVIEW";
   if (st === "RETURNED") return "RETURNED";
-  if (st === "APPROVED" || st === "PRINTED" || st === "PAYMENT_PENDING") return "TO_PAY";
+  if (st === "APPROVED" || st === "PRINTED" || st === "PAYMENT_APPROVAL" || st === "PAYMENT_PENDING") return "TO_PAY";
   if (st === "PAID") return "PAID";
   return "CANCELLED";
 }
@@ -63,6 +64,7 @@ const STATUSES: Array<BillStatus | ""> = [
   "RETURNED",
   "APPROVED",
   "PRINTED",
+  "PAYMENT_APPROVAL",
   "PAYMENT_PENDING",
   "PAID",
   "CANCELLED",
@@ -135,7 +137,7 @@ export default function BillsPage() {
   const billCols: WomsColumn<TechBill>[] = [
     { key: "no", label: "เลขที่", sortValue: (b) => b.billNo, render: (b) => <Link href={`/bills/${b.id}`} className="code">{b.billNo}</Link> },
     { key: "tech", label: "ช่าง", sortValue: (b) => b.technicianName, render: (b) => b.technicianName },
-    { key: "period", label: "รอบ", sortValue: (b) => b.periodFrom, render: (b) => <span className="mono">{b.periodFrom} → {b.periodTo}</span> },
+    { key: "period", label: "รอบ", sortValue: (b) => b.periodFrom, render: (b) => <span className="mono">{fmtDate(b.periodFrom)} → {fmtDate(b.periodTo)}</span> },
     {
       key: "status",
       label: "สถานะ",
@@ -322,7 +324,7 @@ export default function BillsPage() {
                 </Stack>
                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{b.technicianName}</Typography>
                 <Typography variant="body2" className="mono">
-                  {b.periodFrom} → {b.periodTo}
+                  {fmtDate(b.periodFrom)} → {fmtDate(b.periodTo)}
                 </Typography>
                 <Typography variant="body2">
                   {machineCount(b) ? `${machineCount(b)} เครื่อง · ` : ""}

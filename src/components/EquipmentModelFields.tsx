@@ -71,7 +71,11 @@ export interface EquipmentModelFieldsProps {
   modelFirst?: boolean;
   /** ขนาดคอลัมน์ของช่องรุ่นเมื่อ modelFirst */
   modelCol?: Record<string, number>;
+  /** FB-18 (Feedback 30/11/69): ใส่รุ่นที่ยังไม่มีในข้อมูลหลักได้ (คิว) — backend รับรุ่นนอก master อยู่แล้ว */
+  allowNewModel?: boolean;
 }
+
+const NEW_MODEL_PREFIX = "__new__:";
 
 const NO_OPTIONS = "ไม่พบรายการในข้อมูลหลัก";
 const LEGACY_SUFFIX = " (ข้อมูลเดิม · ไม่อยู่ในข้อมูลหลัก)";
@@ -99,6 +103,7 @@ export default function EquipmentModelFields({
   masterId = "",
   modelFirst = false,
   modelCol,
+  allowNewModel = false,
 }: EquipmentModelFieldsProps) {
   const [rows, setRows] = useState<MasterRow[]>(cacheRows ?? []);
   useEffect(() => {
@@ -245,20 +250,40 @@ export default function EquipmentModelFields({
           value={modelValue}
           openOnFocus
           autoHighlight
-          filterOptions={filterModels}
+          filterOptions={(opts, state) => {
+            const out = filterModels(opts, state);
+            const typed = state.inputValue.trim();
+            // FB-18: ไม่พบรุ่นตรงตัว → ตัวเลือก "ใช้รุ่นใหม่"
+            if (allowNewModel && typed && !opts.some((o) => normKey(o.model) === normKey(typed)))
+              out.push({ id: `${NEW_MODEL_PREFIX}${typed}`, model: typed, type: value.machineType ?? "", category: "", active: true } as unknown as ModelOption);
+            return out;
+          }}
           getOptionLabel={(o) => o.model}
           isOptionEqualToValue={(a, b) => a.id === b.id}
           noOptionsText={NO_OPTIONS}
           renderOption={(props, o) => (
             <li {...props} key={o.id} data-option-id={o.id}>
-              {o.model}
-              <span style={{ marginLeft: 8, opacity: 0.6, fontSize: "0.85em" }}>
-                {o.legacy ? LEGACY_SUFFIX : `${o.type}${showCategory ? ` / ${o.category}` : ""}`}
-              </span>
+              {String(o.id).startsWith(NEW_MODEL_PREFIX) ? (
+                <span data-testid={`${idPrefix}-model-new`}>
+                  + ใช้รุ่นใหม่ &quot;{o.model}&quot; <span style={{ opacity: 0.6, fontSize: "0.85em" }}>(ยังไม่มีในข้อมูลหลัก)</span>
+                </span>
+              ) : (
+                <>
+                  {o.model}
+                  <span style={{ marginLeft: 8, opacity: 0.6, fontSize: "0.85em" }}>
+                    {o.legacy ? LEGACY_SUFFIX : `${o.type}${showCategory ? ` / ${o.category}` : ""}`}
+                  </span>
+                </>
+              )}
             </li>
           )}
           onChange={(_, o) => {
             if (o?.legacy) return; // ค่าเดิม — ไม่เปลี่ยน
+            if (o && String(o.id).startsWith(NEW_MODEL_PREFIX)) {
+              setPickedId("");
+              emit(changeModel(v0, o.model, rows));
+              return;
+            }
             setPickedId(o?.id ?? "");
             emit(o ? changeModel(v0, o.model, rows, o) : changeModel(v0, "", rows));
           }}
@@ -275,7 +300,9 @@ export default function EquipmentModelFields({
                 (master && showPrice && typeof master.standardCost === "number"
                   ? `ต้นทุนมาตรฐาน ${master.standardCost.toLocaleString("th-TH")} บาท (ค่าอ้างอิง${master.costStatus === "APPROVED" ? "" : " · ยังไม่อนุมัติ"})`
                   : legacyHelp(modelValue) && rows.length
-                    ? "รุ่นนี้ยังไม่อยู่ในข้อมูลหลัก (ข้อมูลเดิม)"
+                    ? allowNewModel
+                      ? "รุ่นใหม่ ยังไม่อยู่ในข้อมูลหลัก — เลือกประเภทเครื่องด้วย · Admin เพิ่มเข้าข้อมูลหลักภายหลังได้"
+                      : "รุ่นนี้ยังไม่อยู่ในข้อมูลหลัก (ข้อมูลเดิม)"
                     : " ")
               }
               inputProps={{ ...params.inputProps, "data-testid": `${idPrefix}-model` }}

@@ -4,6 +4,7 @@
 // รายละเอียดรายการวางบิล — ติดตามสถานะ ตรวจ ปรับราคา อนุมัติ ออกใบ จ่าย ยืนยันรับเงิน (BILL-03..07)
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useRef, useState } from "react";
+import { bangkokDateTime } from "@/lib/date";
 import { fmtDate } from "@/lib/date";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -52,19 +53,21 @@ import {
 } from "@/components/woms";
 
 const baht = (n: number) => (Number(n) || 0).toLocaleString("th-TH", { maximumFractionDigits: 2 });
-const dt = (iso?: string) => (iso ? new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" }) : "");
+// FB-10: วว/ดด/ปปปป ทั้งระบบ
+const dt = (iso?: string) => (iso ? bangkokDateTime(iso) : "");
 type BillItem = TechBill["items"][number];
 type BillDay = TechBill["days"][number];
 type BillExpense = TechBill["expenses"][number];
 const cardBox = { border: 1, borderColor: "divider", borderRadius: 1, p: 1.5 } as const;
 
-const FLOW: BillStatus[] = ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "APPROVED", "PRINTED", "PAYMENT_PENDING", "PAID"];
+const FLOW: BillStatus[] = ["DRAFT", "SUBMITTED", "UNDER_REVIEW", "APPROVED", "PRINTED", "PAYMENT_APPROVAL", "PAYMENT_PENDING", "PAID"];
 const FLOW_LABEL: Record<string, string> = {
   DRAFT: "ร่าง",
   SUBMITTED: "ส่งตรวจ",
   UNDER_REVIEW: "กำลังตรวจ",
   APPROVED: "อนุมัติ",
   PRINTED: "ออกใบวางบิล",
+  PAYMENT_APPROVAL: "อนุมัติจ่าย",
   PAYMENT_PENDING: "รอจ่าย",
   PAID: "จ่ายแล้ว",
 };
@@ -76,7 +79,8 @@ export default function BillDetailPage() {
   const dialog = useDialog();
   const signOff = useSignOff();
   const canReview = has("bill:review");
-  const canApprove = has("bill:approve");
+  // FB-20: ผู้อนุมัติตามรายชื่อที่ตั้งค่า (backend คำนวณ) — บิลเก่า/ไม่มีค่า ใช้สิทธิ์เดิม
+  const canApproveDefault = has("bill:approve");
 
   const theme = useTheme();
   const narrow = useMediaQuery(theme.breakpoints.down("sm"));
@@ -104,6 +108,7 @@ export default function BillDetailPage() {
     try {
       setBill(await fn());
       toast.success(ok);
+      load(); // FB-20/21: สิทธิ์กดอนุมัติ/อนุมัติจ่าย มากับ GET เท่านั้น
       return true;
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : "ทำรายการไม่สำเร็จ");
@@ -123,7 +128,10 @@ export default function BillDetailPage() {
   const act = async (status: BillStatus) => {
     if (!bill) return;
     let note = "";
-    const p = NOTE_PROMPT[status];
+    const p =
+      status === "PRINTED" && bill.status === "PAYMENT_APPROVAL"
+        ? { title: "ไม่อนุมัติจ่ายเงิน", label: "เหตุผล", confirm: "ไม่อนุมัติจ่าย", danger: true }
+        : NOTE_PROMPT[status];
     if (p) {
       const r = await dialog.prompt({
         title: p.title,
@@ -146,7 +154,9 @@ export default function BillDetailPage() {
       }))
     )
       return;
-    if (status === "PAYMENT_PENDING" && !(await dialog.confirm({ title: `ส่งบิล ${bill.billNo} เข้ารอจ่าย?`, confirmLabel: "ส่งรอจ่าย" })))
+    if (status === "PAYMENT_PENDING" && !(await dialog.confirm({ title: `อนุมัติจ่ายเงินบิล ${bill.billNo}?`, message: `ยอด ${baht(bill.approvedTotal ?? bill.totals.grandTotal)} บาท · ${bill.technicianName} — หลังอนุมัติ บิลเข้าสู่ "รอจ่ายเงิน"`, confirmLabel: "อนุมัติจ่ายเงิน" })))
+      return;
+    if (status === "PAYMENT_APPROVAL" && !(await dialog.confirm({ title: `ส่งบิล ${bill.billNo} ขออนุมัติจ่ายเงิน?`, message: "ผู้อนุมัติจ่ายเงิน (CEO) จะเห็นบิลนี้ในรายการรออนุมัติ", confirmLabel: "ส่งขออนุมัติ" })))
       return;
     if (status === "SUBMITTED") {
       // FB-14: ลงนามก่อนส่งชุดวางบิล — หนึ่งลายเซ็นครอบคลุมรายการและยอดในชุดนี้
@@ -187,7 +197,7 @@ export default function BillDetailPage() {
   };
   const adjust = async (r: AdjustResult) => {
     if (!bill) return;
-    if (await run(() => billsApi.adjust(id, r, bill.updatedAt), "บันทึกการปรับราคาแล้ว")) setAdjustOpen(false);
+    if (await run(() => billsApi.adjust(id, r, bill.updatedAt), r.returnToTech ? "บันทึกการแก้ไขและส่งกลับให้ช่างตรวจแล้ว" : "บันทึกการปรับราคาแล้ว")) setAdjustOpen(false);
   };
   const confirmReceipt = async () => {
     if (!bill) return;
@@ -217,6 +227,7 @@ export default function BillDetailPage() {
 
   const isOwner = bill.technicianId === user?.id;
   const s = bill.status;
+  const canApprove = bill.canApprove ?? canApproveDefault;
   const machine = bill.format === "MACHINE";
   const flowIndex = FLOW.indexOf(s);
   const jobIds = [...new Set(bill.machineItems.map((m) => m.jobId))];
@@ -240,7 +251,7 @@ export default function BillDetailPage() {
   }
   if (canReview) {
     if (s === "SUBMITTED" || s === "ON_HOLD") btn("review", s === "ON_HOLD" ? "กลับไปตรวจต่อ" : "เริ่มตรวจสอบ", () => act("UNDER_REVIEW"), "contained");
-    if (machine && (s === "SUBMITTED" || s === "UNDER_REVIEW" || s === "ON_HOLD")) btn("adjust", "ปรับราคา (ระบุเหตุผล)", () => setAdjustOpen(true));
+    if (machine && (s === "SUBMITTED" || s === "UNDER_REVIEW" || s === "ON_HOLD")) btn("adjust", "แก้ไขบิล / ปรับราคา", () => setAdjustOpen(true));
     if (s === "SUBMITTED" || s === "UNDER_REVIEW") btn("hold", "พักรอข้อมูล", () => act("ON_HOLD"));
     if (s === "SUBMITTED" || s === "UNDER_REVIEW" || s === "ON_HOLD") btn("return", "ส่งกลับให้แก้ไข", () => act("RETURNED"));
   }
@@ -258,7 +269,12 @@ export default function BillDetailPage() {
         พิมพ์ใบวางบิล
       </Button>
     );
-  if (canReview && s === "PRINTED") btn("pending", "ส่งรอจ่ายเงิน", () => act("PAYMENT_PENDING"), "contained");
+  // FB-21: ออกใบวางบิลแล้ว → ส่งขออนุมัติจ่าย → ผู้อนุมัติจ่าย (CEO) อนุมัติ → รอจ่ายเงิน
+  if (canReview && s === "PRINTED") btn("ask-pay", "ส่งขออนุมัติจ่ายเงิน", () => act("PAYMENT_APPROVAL"), "contained");
+  if (bill.canApprovePayment && s === "PAYMENT_APPROVAL") {
+    btn("approve-pay", "อนุมัติจ่ายเงิน", () => act("PAYMENT_PENDING"), "contained");
+    btn("reject-pay", "ไม่อนุมัติจ่าย", () => act("PRINTED"), "text");
+  }
   if (canReview && s === "PAYMENT_PENDING") btn("pay", "บันทึกการจ่าย (จ่ายบางส่วนได้)", openPay, "contained");
   if (isOwner && has("bill:confirm_receipt") && s === "PAID" && !bill.receivedConfirmedAt)
     actions.push(
@@ -314,7 +330,7 @@ export default function BillDetailPage() {
             {bill.locked ? <Typography component="span" variant="body2">· ล็อกยอดแล้ว</Typography> : null}
           </Stack>
         }
-        subtitle={`${bill.technicianName} · รอบ ${bill.periodFrom} → ${bill.periodTo} · ${
+        subtitle={`${bill.technicianName} · รอบ ${fmtDate(bill.periodFrom)} → ${fmtDate(bill.periodTo)} · ${
           machine ? `${bill.totals.machineCount} เครื่อง / ` : ""
         }${bill.totals.jobCount} ใบงาน${machine ? "" : " · รูปแบบเดิม (ค่าแรงรายใบงาน + ค่าเดินทางรายวัน)"}`}
         back={backLink}
@@ -422,7 +438,7 @@ export default function BillDetailPage() {
                   <Link href={`/jobs/${jobId}`} className="code">
                     {jobId}
                   </Link>{" "}
-                  · {ms[0]?.customerName || "—"} · {ms[0]?.jobDate}
+                  · {ms[0]?.customerName || "—"} · {fmtDate(ms[0]?.jobDate)}
                 </span>
               }
             >

@@ -11,6 +11,8 @@ export type JobType =
   | "PM_CM"
   | "MOVE"
   | "RETRIEVE"
+  /** FB-13 ส่งเครื่อง */
+  | "DELIVERY"
   | "REMOVE"
   | "PART_REPLACE"
   | "OTHER";
@@ -59,6 +61,8 @@ export interface Job {
   revisionSignatureStatus?: "" | "NOT_REQUIRED" | "PENDING_RESIGN" | "RESIGNED";
   closedById?: string;
   closedByName?: string;
+  /** FB-24 รอตรวจปิดงาน */
+  closeReview?: JobCloseReview;
   jobId: string;
   jobType: JobType;
   jobSubType: JobSubType;
@@ -289,8 +293,8 @@ export interface Equipment {
   /** เครื่องกรอง */
   filterUnit?: string;
   /** FB-03 สภาพเครื่องที่บันทึก ("" = ไม่ระบุ) และค่าที่ใช้จริง (อนุมานจากสถานะคลังเมื่อไม่ระบุ) */
-  condition?: "" | "NEW" | "USED";
-  conditionEffective?: "NEW" | "USED";
+  condition?: "" | "NEW" | "USED" | "DEMO";
+  conditionEffective?: "NEW" | "USED" | "DEMO";
   /** MOM-01: เครื่องที่ใช้คู่กัน (id) · linked = รายละเอียดสำหรับแสดง (มีเฉพาะ GET /api/equipment/:id) */
   linkedIds?: string[];
   linked?: { id: string; serial: string; model: string; machineType: string; status: string }[];
@@ -334,6 +338,8 @@ export interface Equipment {
   pmMode?: "" | "RENTAL" | "PACKAGE";
   /** ระยะสัญญา PM แบบเช่า (ปี) */
   pmRentalYears?: number;
+  /** FB-29 */
+  pmRentalMonths?: number;
   pmPackageRoundsTotal?: number;
   pmPackageRoundsUsed?: number;
   /** รอบ Package ที่เหลือ (backend คำนวณ) */
@@ -439,6 +445,7 @@ export interface JobEquipmentLine {
     pmPackageRoundsUsed: number;
     pmPackageRemaining: number;
     pmRentalYears: number;
+    pmRentalMonths?: number;
     lastPmDate: string;
     nextPmDate: string;
     companyWarrantyMonths: number;
@@ -455,10 +462,17 @@ export interface JobEquipmentLine {
   pmRounds?: number;
   pmEveryMonths?: number;
   pmYears?: number;
+  pmMonths?: number;
   installDiscount?: number;
   snPhotos?: string[];
   workPhotos?: string[];
   result?: string;
+  /** FB-23 ช่างแจ้งว่าดำเนินงานไม่ได้ → คิวใหม่ */
+  cannotService?: boolean;
+  cannotServiceBy?: string;
+  cannotServiceAt?: string;
+  carryOverQueueId?: string;
+  carryOverQueueNo?: string;
   completedAt?: string;
   pmRoundNo?: number;
   /** VFB แถว 9 — ผู้บันทึกว่าเครื่องนี้เสร็จ และประวัติการบันทึก/ยกเลิก */
@@ -554,6 +568,8 @@ export interface JobEquipmentLineFields {
   pmRounds: number;
   pmEveryMonths: number;
   pmYears: number;
+  /** FB-29 */
+  pmMonths: number;
   installDiscount: number;
   note: string;
 }
@@ -588,7 +604,7 @@ export type EquipmentFormValues = Pick<
   /** D-09 ประเภทการขาย/เช่า ("" = ไม่ระบุ) */
   businessType?: BusinessType;
   /** FB-03 สภาพเครื่อง ("" = ให้ระบบอนุมานจากสถานะคลัง) */
-  condition?: "" | "NEW" | "USED";
+  condition?: "" | "NEW" | "USED" | "DEMO";
 };
 
 // ย้ายเครื่อง / อัปเดตที่อยู่ปัจจุบัน
@@ -654,6 +670,8 @@ export interface EquipmentDashboard {
   /** MOM-32: เครื่องในคลัง แยกใหม่ / เก่า (used) */
   inStockNew?: number;
   inStockUsed?: number;
+  /** FB-03 */
+  inStockDemo?: number;
   pmAttention: PmAttentionItem[];
   pmAttentionTotal: number;
   // ---- Round 8 · MCH-02 แถวสรุป ----
@@ -1928,6 +1946,8 @@ export type BillStatus =
   | "RETURNED"
   | "APPROVED"
   | "PRINTED"
+  /** FB-21 รออนุมัติจ่ายเงิน (หลังออกใบวางบิล) */
+  | "PAYMENT_APPROVAL"
   | "PAYMENT_PENDING"
   | "PAID"
   | "CANCELLED";
@@ -1940,6 +1960,7 @@ export const BILL_STATUS_LABEL: Record<BillStatus, string> = {
   RETURNED: "ส่งกลับให้แก้ไข",
   APPROVED: "อนุมัติแล้ว",
   PRINTED: "ออกใบวางบิลแล้ว",
+  PAYMENT_APPROVAL: "รออนุมัติจ่ายเงิน",
   PAYMENT_PENDING: "รอจ่ายเงิน",
   PAID: "จ่ายแล้ว",
   CANCELLED: "ยกเลิก",
@@ -1972,6 +1993,13 @@ export interface BillExpenseItem {
 
 export interface TechBill {
   id: string;
+  /** FB-20/21 ผู้ดูกดอนุมัติ / อนุมัติจ่ายได้ (ตามรายชื่อผู้อนุมัติที่ตั้งค่า) — มากับ GET /api/bills/:id */
+  canApprove?: boolean;
+  canApprovePayment?: boolean;
+  paymentApprovedBy?: string;
+  paymentApprovedAt?: string;
+  paymentRejectedBy?: string;
+  paymentApprovalNote?: string;
   billNo: string;
   technicianId: string;
   technicianName: string;
@@ -2190,7 +2218,7 @@ export interface MachinePickItem {
   display: string;
   model: string;
   machineType: string;
-  condition: "NEW" | "USED";
+  condition: "NEW" | "USED" | "DEMO";
   conditionLabel: string;
   conditionSource: "RECORDED" | "DERIVED";
   status: string;
@@ -2222,7 +2250,7 @@ export interface EquipmentModelPriceHistoryRow {
 }
 
 // UAT2-16 ใบรับเครื่องเข้าคลัง (Phase 7)
-export interface EquipmentReceiptLineInput { model: string; category?: string; machineType?: string; quantity: number; serials: string[]; condition?: "" | "NEW" | "USED"; unitCost?: number }
+export interface EquipmentReceiptLineInput { model: string; category?: string; machineType?: string; quantity: number; serials: string[]; condition?: "" | "NEW" | "USED" | "DEMO"; unitCost?: number; warrantyPresetId?: string; warranties?: { provider: string; providerName: string; months: number; start: string }[] }
 export interface EquipmentReceiptInput {
   warehouse: string; inboundDate: string; supplierId?: string; supplier?: string; refNo?: string; warrantyPresetId?: string; note?: string;
   lines: EquipmentReceiptLineInput[];
@@ -2230,7 +2258,7 @@ export interface EquipmentReceiptInput {
 export interface EquipmentReceipt {
   id: string; receiptNo: string; warehouse: string; inboundDate: string; supplierId: string; supplier: string; refNo: string;
   warrantyPresetId: string; warrantyPresetName: string; note: string;
-  lines: { model: string; category: string; machineType: string; condition: string; quantity: number; equipmentIds: string[]; serials: string[]; tempSerialCount: number; unitCost?: number | null; lineCost?: number | null }[];
+  lines: { model: string; category: string; machineType: string; condition: string; quantity: number; equipmentIds: string[]; serials: string[]; tempSerialCount: number; unitCost?: number | null; lineCost?: number | null; warrantyPresetName?: string; manualWarrantyCount?: number }[];
   totalMachines: number; tempSerialCount: number; createdById: string; createdBy: string; createdAt: string;
   /** BD-02 — ไม่มีฟิลด์ = ผู้ใช้ไม่มีสิทธิ์ดูต้นทุน (costHidden) · null = ไม่ได้บันทึกต้นทุน */
   totalCost?: number | null;
@@ -2262,4 +2290,17 @@ export interface MapGeoResult {
   matched: boolean;
   source: "google" | "nominatim" | "none";
   warnings: string[];
+}
+
+
+/** FB-24 (Feedback 30/11/69): ช่างปิดงานแล้ว รอ Admin ตรวจ */
+export interface JobCloseReview {
+  status: "PENDING" | "REVIEWED";
+  closedById: string;
+  closedByName: string;
+  closedAt: string;
+  reviewedById?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  note?: string;
 }

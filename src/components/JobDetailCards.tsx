@@ -24,7 +24,7 @@ import Typography from "@mui/material/Typography";
 import { WomsFormSection, WomsKeyValue } from "@/components/woms";
 
 const dash = (v?: string | null) => (v && String(v).trim() ? v : "—");
-const CUSTOMER_TYPE_LABEL: Record<string, string> = { IN: "ลูกค้าใน", OUT: "ลูกค้านอก" };
+const CUSTOMER_TYPE_LABEL: Record<string, string> = { IN: "เครื่อง ETE", OUT: "เครื่องลูกค้า" };
 
 export function JobInfoCard({ job, technicianNames }: { job: Job; technicianNames: string[] }) {
   const sub = job.jobSubType ? subTypeLabel[job.jobSubType as keyof typeof subTypeLabel] : "";

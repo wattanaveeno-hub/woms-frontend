@@ -64,7 +64,7 @@ export default function BillPrintPage() {
   if (err) return <div className="alert alert-error">{err}</div>;
   if (!bill) return <div className="state">กำลังโหลด…</div>;
 
-  const printable = ["APPROVED", "PRINTED", "PAYMENT_PENDING", "PAID"].includes(bill.status);
+  const printable = ["APPROVED", "PRINTED", "PAYMENT_APPROVAL", "PAYMENT_PENDING", "PAID"].includes(bill.status);
   const machine = bill.format === "MACHINE";
   const jobIds = machine ? [...new Set(bill.machineItems.map((m) => m.jobId))] : bill.items.map((i) => i.jobId);
 
@@ -94,7 +94,7 @@ export default function BillPrintPage() {
         <h1 className="doc-title">ใบวางบิลค่าบริการช่าง</h1>
         <div className="doc-row-between">
           <div>เลขที่ {bill.billNo}</div>
-          <div>รอบ {bill.periodFrom} ถึง {bill.periodTo}</div>
+          <div>รอบ {fmtDate(bill.periodFrom)} ถึง {fmtDate(bill.periodTo)}</div>
         </div>
         <table className="doc-kv">
           <tbody>
@@ -122,7 +122,7 @@ export default function BillPrintPage() {
                   ...ms.map((m, i) => (
                     <tr key={m.jobEquipmentId}>
                       <td>{i === 0 ? jobId : ""}</td>
-                      <td>{i === 0 ? `${m.customerName} · ${m.jobDate}` : ""}</td>
+                      <td>{i === 0 ? `${m.customerName} · ${fmtDate(m.jobDate)}` : ""}</td>
                       <td>{m.serial || "—"}{m.model ? ` / ${m.model}` : ""}</td>
                       <td style={{ textAlign: "right" }}>{baht(m.serviceFee)}</td>
                     </tr>

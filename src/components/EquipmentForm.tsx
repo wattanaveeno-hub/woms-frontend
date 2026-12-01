@@ -1,4 +1,5 @@
 "use client";
+import FilterUnitField from "@/components/FilterUnitField";
 
 import EquipmentModelFields from "@/components/EquipmentModelFields";
 import { fmtDate } from "@/lib/date";
@@ -343,16 +344,17 @@ export default function EquipmentForm({
           <TextField
             select
             id={fid("condition")}
-            label="สภาพเครื่อง (ใหม่/เก่า)"
+            label="สภาพเครื่อง (ใหม่/เก่า/DEMO)"
             value={v.condition ?? ""}
-            onChange={(e) => set("condition", e.target.value as "" | "NEW" | "USED")}
+            onChange={(e) => set("condition", e.target.value as "" | "NEW" | "USED" | "DEMO")}
             helperText="ไม่ระบุ = ระบบอนุมานจากสถานะในคลัง (เคยติดตั้ง/มีผู้ถือครอง = เก่า)"
             SelectProps={{ displayEmpty: true }}
             InputLabelProps={{ shrink: true }}
           >
             <MenuItem value="">— ไม่ระบุ (อนุมานอัตโนมัติ) —</MenuItem>
             <MenuItem value="NEW">เครื่องใหม่</MenuItem>
-            <MenuItem value="USED">เครื่องเก่า</MenuItem>
+            <MenuItem value="USED">เครื่องเก่า (USED)</MenuItem>
+            <MenuItem value="DEMO">เครื่อง DEMO</MenuItem>
           </TextField>
         </Grid>
 
@@ -376,11 +378,13 @@ export default function EquipmentForm({
         </Grid>
 
         <Grid size={g}>
-          <TextField
-            {...fe("filterUnit")}
-            label="เครื่องกรอง"
+          {/* FB-26 (Feedback 30/11/69): ฟอร์มเครื่องใช้ dropdown เครื่องกรองน้ำจากข้อมูลพื้นฐานเหมือนคิว/ใบงาน */}
+          <FilterUnitField
             value={v.filterUnit ?? ""}
-            onChange={(e) => set("filterUnit", e.target.value)}
+            onChange={(x) => set("filterUnit", x)}
+            error={!!errMsg("filterUnit")}
+            helperText={errMsg("filterUnit") || undefined}
+            testId="eq-filterUnit"
           />
         </Grid>
 

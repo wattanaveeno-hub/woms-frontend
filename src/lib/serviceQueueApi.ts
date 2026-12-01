@@ -148,6 +148,9 @@ export interface QueueSummary {
   rescheduling: number;
   myResponse: number;
   myToConfirm: number;
+  /** FB-27 คิวที่อาจซ้ำ */
+  duplicates?: number;
+  duplicateItems?: { id: string; queueNo: string; jobName: string; jobType: string; status: string; duplicateOf: string[] }[];
 }
 
 export interface QueueItemInput {
@@ -169,6 +172,10 @@ export interface QueueItemInput {
   pmRounds?: number;
   pmEveryMonths?: number;
   pmYears?: number;
+  /** FB-29 ระยะสัญญาเช่า (เดือน) */
+  pmMonths?: number;
+  /** FB-14/19 หัว-ถังที่ขายคู่กัน (ค่าเดียวกัน = คู่กัน) */
+  pairGroup?: string;
 }
 
 export interface QueueFormValues {

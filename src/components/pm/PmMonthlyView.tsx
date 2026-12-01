@@ -215,8 +215,12 @@ export default function PmMonthlyView() {
         <Button size="small" variant="contained" onClick={() => setProposing(r)} aria-label={`เสนอคิว ${r.serial}`} sx={{ minHeight: { xs: 44, md: 30 } }}>
           เสนอคิว
         </Button>
+      ) : has("svcqueue:respond") && !r.roundTech && r.status !== "DONE" && !r.queue ? (
+        <Typography variant="body2" sx={{ fontSize: 12, color: "warning.dark" }} data-testid="pm-propose-block">
+          {PROPOSE_BLOCK_TEXT.NO_TECH}
+        </Typography>
       ) : has("svcqueue:respond") && r.roundTech && r.proposeBlock && PROPOSE_BLOCK_TEXT[r.proposeBlock] && r.proposeBlock !== "NOT_MINE" ? (
-        <Typography variant="body2" sx={{ fontSize: 12 }}>
+        <Typography variant="body2" sx={{ fontSize: 12, color: "warning.dark" }} data-testid="pm-propose-block">
           {PROPOSE_BLOCK_TEXT[r.proposeBlock]}
         </Typography>
       ) : null}

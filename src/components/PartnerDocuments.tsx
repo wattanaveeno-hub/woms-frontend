@@ -83,7 +83,7 @@ export default function PartnerDocuments({ partnerId }: { partnerId: string }) {
             pageSize={10}
             emptyTitle="ยังไม่มีสัญญาที่ผูกกับลูกค้ารายนี้"
             emptyDescription="สัญญาที่สร้างก่อนมีการผูกลูกค้า จะแสดงเมื่อผูกเรียบร้อยแล้ว"
-            renderCard={(c) => card(`/contracts/${c.id}`, c.contractNo, <ContractStatusChip status={c.status} />, `${contractTypeLabel[c.type]} · ${c.serial || "-"} · เริ่ม ${c.startDate}`)}
+            renderCard={(c) => card(`/contracts/${c.id}`, c.contractNo, <ContractStatusChip status={c.status} />, `${contractTypeLabel[c.type]} · ${c.serial || "-"} · เริ่ม ${fmtDate(c.startDate)}`)}
           />
         </WomsFormSection>
       ) : null}
@@ -99,7 +99,7 @@ export default function PartnerDocuments({ partnerId }: { partnerId: string }) {
             rowKey={(q) => q.id}
             pageSize={10}
             emptyTitle="ยังไม่มีใบเสนอราคาที่ผูกกับลูกค้ารายนี้"
-            renderCard={(q) => card(`/quotations/${q.id}`, q.quotationNo, <QuotationStatusChip status={q.status} />, `${q.issueDate} · ${fmtMoney(q.total)} บาท`)}
+            renderCard={(q) => card(`/quotations/${q.id}`, q.quotationNo, <QuotationStatusChip status={q.status} />, `${fmtDate(q.issueDate)} · ${fmtMoney(q.total)} บาท`)}
           />
         </WomsFormSection>
       ) : null}

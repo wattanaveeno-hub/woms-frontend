@@ -131,7 +131,7 @@ export default function MobileHome() {
         const done = todays.filter((j) => j.status === "CLOSED" || j.stage === "SUBMITTED" || j.stage === "CONFIRMED").length;
         return (
           <Box sx={{ mb: 2 }}>
-            <Typography variant="body2">{t}</Typography>
+            <Typography variant="body2">{fmtDate(t)}</Typography>
             <Typography variant="h1" sx={{ fontSize: 22, lineHeight: 1.3 }}>
               {has("jobs:view_all") ? "งานที่ต้องติดตาม" : `สวัสดีช่าง${user?.name ?? ""}`}
               <br />
@@ -394,7 +394,7 @@ function MobileJobList({
         >
           <Stack direction="row" justifyContent="space-between" alignItems="center">
             <Typography sx={{ fontSize: 13, fontWeight: 700, color: "#14432a" }}>
-              {next.stage === "IN_PROGRESS" ? "กำลังทำ" : "งานถัดไป"} · {next.jobDate === t ? next.jobTime || "วันนี้" : next.jobDate}
+              {next.stage === "IN_PROGRESS" ? "กำลังทำ" : "งานถัดไป"} · {next.jobDate === t ? next.jobTime || "วันนี้" : fmtDate(next.jobDate)}
             </Typography>
             <JobStatusChip status={next.status} />
           </Stack>

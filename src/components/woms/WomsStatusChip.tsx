@@ -139,6 +139,7 @@ const BILL_TONE: Record<BillStatus, StatusTone> = {
   RETURNED: "warning",
   APPROVED: "primary",
   PRINTED: "primary",
+  PAYMENT_APPROVAL: "warning",
   PAYMENT_PENDING: "warning",
   PAID: "success",
   CANCELLED: "neutral",

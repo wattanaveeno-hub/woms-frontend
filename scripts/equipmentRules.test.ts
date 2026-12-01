@@ -78,8 +78,10 @@ test("D-03 การ์ด PM แบบ Package: 4 รอบ เหลือ 3",
 
 test("D-03 การ์ด PM แบบเช่า แสดงระยะสัญญา (ปี) · ไม่แสดงจำนวนรอบ", () => {
   const rows = pmPlanRows({ pmMode: "RENTAL", pmRentalYears: 2, pmIntervalMonths: 6 });
-  assert.deepEqual(rows.map((r) => r[0]), ["ประเภท PM", "ระยะสัญญา (ปี)", "รอบ PM"]);
+  // FB-29: หัวแถวเป็น "ระยะสัญญา" · ข้อมูลเดิมที่มีแต่ปีแสดงเป็นปี · ข้อมูลใหม่แสดงเป็นเดือน
+  assert.deepEqual(rows.map((r) => r[0]), ["ประเภท PM", "ระยะสัญญา", "รอบ PM"]);
   assert.equal(rows[1][1], "2 ปี");
+  assert.equal(pmPlanRows({ pmMode: "RENTAL", pmRentalMonths: 18, pmIntervalMonths: 3 })[1][1], "18 เดือน");
 });
 
 test("D-13 แจ้งเตือน PM เฉพาะ DUE_SOON / OVERDUE และเรียงตามความเร่ง", () => {

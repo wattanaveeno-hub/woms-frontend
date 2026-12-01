@@ -1,6 +1,7 @@
 "use client";
 
 import FilterUnitField from "@/components/FilterUnitField";
+import { fmtDate } from "@/lib/date";
 import { useEffect, useState } from "react";
 import DateField from "@/components/DateField";
 import EquipmentModelFields, { LEGACY_MACHINE_TYPES, loadEquipmentModelRows } from "@/components/EquipmentModelFields";
@@ -39,7 +40,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AddIcon from "@mui/icons-material/Add";
 import { WomsFormSection } from "@/components/woms";
-import { lineFieldIssues, warrantyAllowed } from "@/lib/jobLineRules";
+import { lineFieldIssues, rentalTermText, warrantyAllowed } from "@/lib/jobLineRules";
 import { matchesQuery, typeOptionsForModel, type CascadeValue, type MasterRow, type TextOption } from "@/lib/equipmentModelCascade";
 import NumberInput from "@/components/NumberInput";
 
@@ -114,6 +115,7 @@ function fieldsOf(l: Partial<JobEquipmentLineFields>): JobEquipmentLineFields {
     pmRounds: Number(l.pmRounds ?? 0) || 0,
     pmEveryMonths: Number(l.pmEveryMonths ?? 0) || 0,
     pmYears: Number(l.pmYears ?? 0) || 0,
+    pmMonths: Number(l.pmMonths ?? 0) || 0,
     installDiscount: Number(l.installDiscount ?? 0) || 0,
     note: l.note ?? "",
   };
@@ -125,9 +127,9 @@ function stockInfoText(i: JobEquipmentLine["equipmentInfo"]): string {
   const parts: string[] = [];
   if (i.filterUnit) parts.push(`เครื่องกรอง ${i.filterUnit}`);
   if (i.pmMode === "PACKAGE") parts.push(`PM แถม ${i.pmPackageRoundsTotal} รอบ (เหลือ ${i.pmPackageRemaining})${i.pmEveryMonths ? ` ทุก ${i.pmEveryMonths} เดือน` : ""}`);
-  else if (i.pmMode === "RENTAL") parts.push(`PM เช่า ${i.pmRentalYears} ปี${i.pmEveryMonths ? ` ทุก ${i.pmEveryMonths} เดือน` : ""}`);
+  else if (i.pmMode === "RENTAL") parts.push(`PM เช่า ${rentalTermText(i.pmRentalMonths, i.pmRentalYears)}${i.pmEveryMonths ? ` ทุก ${i.pmEveryMonths} เดือน` : ""}`);
   else if (i.pmEveryMonths) parts.push(`PM ทุก ${i.pmEveryMonths} เดือน`);
-  if (i.companyWarrantyMonths) parts.push(`ประกันบริษัท ${i.companyWarrantyMonths} เดือน${i.companyWarrantyStart ? ` เริ่ม ${i.companyWarrantyStart}` : ""}${i.companyWarrantyEnd ? ` ถึง ${i.companyWarrantyEnd}` : ""}`);
+  if (i.companyWarrantyMonths) parts.push(`ประกันบริษัท ${i.companyWarrantyMonths} เดือน${i.companyWarrantyStart ? ` เริ่ม ${fmtDate(i.companyWarrantyStart)}` : ""}${i.companyWarrantyEnd ? ` ถึง ${fmtDate(i.companyWarrantyEnd)}` : ""}`);
   return parts.join(" · ");
 }
 
@@ -136,9 +138,9 @@ function fieldsSummary(f: JobEquipmentLineFields): string {
   const parts: string[] = [];
   if (f.machineType) parts.push(f.machineType);
   if (f.filterUnit) parts.push(`เครื่องกรอง ${f.filterUnit}`);
-  if (f.warrantyMonths) parts.push(`ประกัน ${f.warrantyMonths} เดือน${f.warrantyStart ? ` เริ่ม ${f.warrantyStart}` : ""}`);
+  if (f.warrantyMonths) parts.push(`ประกัน ${f.warrantyMonths} เดือน${f.warrantyStart ? ` เริ่ม ${fmtDate(f.warrantyStart)}` : ""}`);
   if (f.pmMode === "PACKAGE") parts.push(`PM Package ${f.pmRounds} รอบ ทุก ${f.pmEveryMonths} เดือน`);
-  if (f.pmMode === "RENTAL") parts.push(`PM เช่า ${f.pmYears} ปี ทุก ${f.pmEveryMonths} เดือน`);
+  if (f.pmMode === "RENTAL") parts.push(`PM เช่า ${rentalTermText(f.pmMonths, f.pmYears)} ทุก ${f.pmEveryMonths} เดือน`);
   if (f.installDiscount) parts.push(`ส่วนลดติดตั้ง ${f.installDiscount.toLocaleString("th-TH")} บาท`);
   return parts.join(" · ");
 }
@@ -167,7 +169,7 @@ function LineFieldsEditor({
     warrantyMonths: String(value.warrantyMonths || ""),
     pmRounds: String(value.pmRounds || ""),
     pmEveryMonths: String(value.pmEveryMonths || ""),
-    pmYears: String(value.pmYears || ""),
+    pmMonths: String(value.pmMonths || (value.pmYears ? value.pmYears * 12 : "") || ""),
     installDiscount: String(value.installDiscount || ""),
   });
   const num = (k: keyof typeof nums, label: string, extra?: object) => (
@@ -200,7 +202,8 @@ function LineFieldsEditor({
       warrantyStart: showWarranty ? f.warrantyStart : "",
       pmRounds: f.pmMode === "PACKAGE" ? Math.floor(Number(nums.pmRounds || 0)) : 0,
       pmEveryMonths: f.pmMode ? Math.floor(Number(nums.pmEveryMonths || 0)) : 0,
-      pmYears: f.pmMode === "RENTAL" ? Math.floor(Number(nums.pmYears || 0)) : 0,
+      pmMonths: f.pmMode === "RENTAL" ? Math.floor(Number(nums.pmMonths || 0)) : 0,
+      pmYears: 0,
       installDiscount: Number(nums.installDiscount || 0),
     };
     const issues = jobType ? lineFieldIssues(jobType, next) : lineFieldIssues("INSTALL_SALE", next);
@@ -284,7 +287,7 @@ function LineFieldsEditor({
           </TextField>
         </Grid>
         {f.pmMode === "PACKAGE" ? <Grid size={{ xs: 6, sm: 3 }}>{num("pmRounds", "PM แถมกี่รอบ")}</Grid> : null}
-        {f.pmMode === "RENTAL" ? <Grid size={{ xs: 6, sm: 3 }}>{num("pmYears", "ระยะสัญญา (ปี)")}</Grid> : null}
+        {f.pmMode === "RENTAL" ? <Grid size={{ xs: 6, sm: 3 }}>{num("pmMonths", "ระยะสัญญา (เดือน)")}</Grid> : null}
         {f.pmMode ? <Grid size={{ xs: 6, sm: 3 }}>{num("pmEveryMonths", "ทุกกี่เดือน")}</Grid> : null}
         <Grid size={12}>
           <TextField label="หมายเหตุเครื่องนี้" value={f.note} onChange={(e) => setF((x) => ({ ...x, note: e.target.value }))} />

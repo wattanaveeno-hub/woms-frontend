@@ -49,7 +49,7 @@ export default function MachinePicker({
 }) {
   const [machineType, setMachineType] = useState("");
   const [model, setModel] = useState("");
-  const [condition, setCondition] = useState<"" | "NEW" | "USED">("");
+  const [condition, setCondition] = useState<"" | "NEW" | "USED" | "DEMO">("");
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<MachinePickItem[] | null>(null);
@@ -196,7 +196,8 @@ export default function MachinePicker({
           >
             <ToggleButton value="">ทั้งหมด</ToggleButton>
             <ToggleButton value="NEW">ใหม่</ToggleButton>
-            <ToggleButton value="USED">เก่า</ToggleButton>
+            <ToggleButton value="USED">เก่า (USED)</ToggleButton>
+            <ToggleButton value="DEMO">DEMO</ToggleButton>
           </ToggleButtonGroup>
         </Grid>
       </Grid>

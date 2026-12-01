@@ -46,7 +46,8 @@ export default function EquipmentPmCard({
   // FB-04 ประเภท PM แถม/เช่า + จำนวนรอบ PM แถม + ระยะสัญญา PM เช่า
   const [pmMode, setPmMode] = useState<"" | "PACKAGE" | "RENTAL">((equipment.pmMode ?? "") as "" | "PACKAGE" | "RENTAL");
   const [rounds, setRounds] = useState(String(equipment.pmPackageRoundsTotal || ""));
-  const [years, setYears] = useState(String(equipment.pmRentalYears || ""));
+  // FB-29: ระยะสัญญา PM เช่าเป็นเดือน (ข้อมูลเดิมที่มีแต่ปี แปลงเป็นเดือนให้)
+  const [years, setYears] = useState(String(equipment.pmRentalMonths || (equipment.pmRentalYears ? equipment.pmRentalYears * 12 : "") || ""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,7 +64,7 @@ export default function EquipmentPmCard({
     const y = Number(years || 0);
     if (pmMode === "PACKAGE" && (!Number.isInteger(r) || r < 1)) return setError("PM แถมต้องระบุจำนวนรอบอย่างน้อย 1 รอบ");
     if (pmMode === "PACKAGE" && r < (equipment.pmPackageRoundsUsed ?? 0)) return setError(`จำนวนรอบต้องไม่น้อยกว่ารอบที่ใช้ไปแล้ว (${equipment.pmPackageRoundsUsed} รอบ)`);
-    if (pmMode === "RENTAL" && (!Number.isInteger(y) || y < 1)) return setError("PM เช่าต้องระบุระยะสัญญาอย่างน้อย 1 ปี");
+    if (pmMode === "RENTAL" && (!Number.isInteger(y) || y < 1)) return setError("PM เช่าต้องระบุระยะสัญญาอย่างน้อย 1 เดือน");
     if (pmMode && months < 1) return setError("ระบุความถี่ PM (ทุกกี่เดือน) อย่างน้อย 1 เดือน");
     const baselineChanged = !baselineLocked && lastPm !== (equipment.lastPmDate || "");
     if (baselineChanged && lastPm && lastPm > bangkokToday()) return setError("วัน PM ล่าสุดต้องไม่เกินวันนี้");
@@ -73,7 +74,10 @@ export default function EquipmentPmCard({
     try {
       const plan: Record<string, unknown> = { pmMode };
       if (pmMode === "PACKAGE") plan.pmPackageRoundsTotal = r;
-      if (pmMode === "RENTAL") plan.pmRentalYears = y;
+      if (pmMode === "RENTAL") {
+        plan.pmRentalMonths = y;
+        plan.pmRentalYears = 0;
+      }
       const updated = await api.patchEquipment(
         equipment.id,
         (baselineLocked
@@ -175,7 +179,7 @@ export default function EquipmentPmCard({
               />
             ) : null}
             {pmMode === "RENTAL" ? (
-              <NumberInput label="ระยะสัญญา PM เช่า (ปี)" integer value={years} onValueChange={(t) => setYears(t)} />
+              <NumberInput label="ระยะสัญญา PM เช่า (เดือน)" integer value={years} onValueChange={(t) => setYears(t)} />
             ) : null}
           </Stack>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>

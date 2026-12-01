@@ -206,7 +206,7 @@ export default function EquipmentPage() {
   const pmStatus = f.pmStatus as PmStatus | "";
   const dealType = f.dealType as "" | "SALE" | "RENTAL";
   const companyWarranty = f.companyWarranty as WarrantyStatus | "";
-  const condition = (f.condition === "NEW" || f.condition === "USED" ? f.condition : "") as "" | "NEW" | "USED";
+  const condition = (["NEW", "USED", "DEMO"].includes(f.condition) ? f.condition : "") as "" | "NEW" | "USED" | "DEMO";
   const q = f.q;
   const setStatus = (v: EquipmentStatus | "") => setF({ status: v });
   const setWarranty = (v: WarrantyStatus | "") => setF({ warranty: v });
@@ -419,7 +419,7 @@ export default function EquipmentPage() {
     pm: (it) => (
       <>
         <PmBadge status={it.pmStatus} />
-        {it.nextPmDate ? sub(`${it.nextPmDate} · ${days(it.pmDaysLeft, it.pmDaysLeft < 0)}`, it.pmDaysLeft < 0) : null}
+        {it.nextPmDate ? sub(`${fmtDate(it.nextPmDate)} · ${days(it.pmDaysLeft, it.pmDaysLeft < 0)}`, it.pmDaysLeft < 0) : null}
       </>
     ),
     alert: (it) =>
@@ -510,7 +510,7 @@ export default function EquipmentPage() {
         <>
           {/* MCH-02 แถว 1: สรุปจำนวน (รวมเครื่องของลูกค้านอก) */}
           <WomsStatGrid max={4}>
-            <WomsStatCard value={dash.total} label="เครื่องทั้งหมด" hint="รวมลูกค้านอก" active={activeCount === 0} onClick={clearFilters} />
+            <WomsStatCard value={dash.total} label="เครื่องทั้งหมด" hint="รวมเครื่องลูกค้า" active={activeCount === 0} onClick={clearFilters} />
             <WomsStatCard
               value={dash.sold ?? 0}
               label="ขาย"
@@ -528,7 +528,7 @@ export default function EquipmentPage() {
             <WomsStatCard
               value={dash.companyWarrantyExpired ?? 0}
               label="หมดประกัน ETE"
-              hint={ruleHint("companyWarrantyExpired") ?? "รวมลูกค้านอก"}
+              hint={ruleHint("companyWarrantyExpired") ?? "รวมเครื่องลูกค้า"}
               tone="warning"
               active={companyWarranty === "EXPIRED"}
               onClick={() => pick({ companyWarranty: "EXPIRED" }, companyWarranty === "EXPIRED")}
@@ -549,6 +549,12 @@ export default function EquipmentPage() {
                 hint={ruleHint("inStockUsed")}
                 active={status === "IN_STOCK" && condition === "USED"}
                 onClick={() => pick({ status: "IN_STOCK", condition: "USED" }, status === "IN_STOCK" && condition === "USED")}
+              />
+              <WomsStatCard
+                value={dash.inStockDemo ?? 0}
+                label="เครื่อง DEMO ในคลัง"
+                active={status === "IN_STOCK" && condition === "DEMO"}
+                onClick={() => pick({ status: "IN_STOCK", condition: "DEMO" }, status === "IN_STOCK" && condition === "DEMO")}
               />
             </WomsStatGrid>
           ) : null}

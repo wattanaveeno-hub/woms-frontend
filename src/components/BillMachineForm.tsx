@@ -341,7 +341,7 @@ export default function BillMachineForm({ bill, preselectJobId }: { bill?: TechB
       <>
         <WomsFormSection title="ตรวจสอบก่อนบันทึก (Summary)">
           <Typography variant="body2" sx={{ mb: 1.5 }}>
-            รอบ {from} → {to} · {totals.machines} เครื่อง · {pickedGroups.length} ใบงาน — ค่าใช้จ่ายร่วมนับครั้งเดียวต่อใบงาน
+            รอบ {fmtDate(from)} → {fmtDate(to)} · {totals.machines} เครื่อง · {pickedGroups.length} ใบงาน — ค่าใช้จ่ายร่วมนับครั้งเดียวต่อใบงาน
           </Typography>
           <Box sx={{ overflowX: "auto" }}>
             <Table size="small" aria-label="สรุปรายใบงาน">

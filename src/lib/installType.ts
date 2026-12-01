@@ -20,6 +20,11 @@ export function isInstallType(jobType: string): boolean {
   return INSTALL_VALUES.includes(jobType);
 }
 
+/** FB-13: งานที่เลือกเครื่องว่างจากคลัง (ติดตั้ง + ส่งเครื่อง) */
+export function usesStockMachines(jobType: string): boolean {
+  return isInstallType(jobType) || jobType === "DELIVERY";
+}
+
 /** ค่าในช่อง "ประเภทงานหลัก" ของ jobType ที่บันทึกจริง */
 export function mainTypeOf(jobType: string): string {
   return isInstallType(jobType) ? INSTALL_GROUP : jobType;

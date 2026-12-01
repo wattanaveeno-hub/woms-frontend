@@ -174,12 +174,28 @@ export const billsApi = {
     id: string,
     values: {
       reason: string;
+      /** FB-22 แก้แล้วส่งกลับให้ช่างตรวจ/ส่งใหม่ (ค่าเริ่มต้น true) */
+      returnToTech?: boolean;
       jobId?: string;
       machineFees?: Array<{ jobEquipmentId: string; serviceFee: number }>;
       jobCosts?: Array<Partial<JobCostInput> & { jobId: string }>;
     },
     updatedAt: string
   ) => request<TechBillV2>(`/api/bills/${enc(id)}/adjust`, { method: "POST", body: JSON.stringify({ ...values, updatedAt }) }),
+  /** FB-20/21: ผู้อนุมัติบิล / ผู้อนุมัติจ่ายเงิน */
+  approvalSettings: () =>
+    request<{
+      approverIds: string[];
+      paymentApproverIds: string[];
+      approvers: { id: string; name: string }[];
+      paymentApprovers: { id: string; name: string }[];
+      canEdit: boolean;
+      candidates: { id: string; name: string; role: string }[];
+      updatedAt: string;
+      updatedBy: string;
+    }>("/api/bills/approval-settings"),
+  saveApprovalSettings: (v: { approverIds: string[]; paymentApproverIds: string[] }) =>
+    request<{ approverIds: string[]; paymentApproverIds: string[] }>("/api/bills/approval-settings", { method: "PUT", body: JSON.stringify(v) }),
   confirmReceipt: (id: string) => request<TechBillV2>(`/api/bills/${enc(id)}/confirm-receipt`, { method: "POST", body: "{}" }),
   reprint: (id: string) => request<TechBillV2>(`/api/bills/${enc(id)}/reprint`, { method: "POST", body: "{}" }),
 };

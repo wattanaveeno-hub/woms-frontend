@@ -12,6 +12,8 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Checkbox from "@mui/material/Checkbox";
 import Typography from "@mui/material/Typography";
 import { parseMoney, parseISODate } from "@/components/FieldErrors";
 import BillEvidenceInput from "@/components/BillEvidenceInput";
@@ -36,6 +38,8 @@ export interface AdjustResult {
   /** FB-15 JN ที่เลือกแก้ */
   jobId: string;
   reason: string;
+  /** FB-22 */
+  returnToTech: boolean;
   machineFees: Array<{ jobEquipmentId: string; serviceFee: number }>;
   jobCosts: Array<{ jobId: string } & Partial<Record<CostKey, number>>>;
 }
@@ -57,6 +61,8 @@ export function BillAdjustDialog({
   const [fees, setFees] = useState<Record<string, string>>({});
   const [costs, setCosts] = useState<Record<string, Record<CostKey, string>>>({});
   const [reason, setReason] = useState("");
+  // FB-22: แก้แล้วส่งกลับให้ช่างตรวจและส่งใหม่ (ค่าเริ่มต้น) — ช่างได้แจ้งเตือนว่าแก้อะไร
+  const [returnToTech, setReturnToTech] = useState(true);
   const [errs, setErrs] = useState<Record<string, string>>({});
   // FB-15: เลือก JN ก่อน แล้วแก้รายการภายใน JN นั้นเท่านั้น
   const jobIds = [...new Set(bill.machineItems.map((m) => m.jobId))];
@@ -130,7 +136,7 @@ export function BillAdjustDialog({
     if (!machineFees.length && !jobCosts.length) e.form = "ยังไม่มีตัวเลขที่เปลี่ยน";
     setErrs(e);
     if (Object.keys(e).length) return;
-    onSubmit({ jobId, reason: reason.trim(), machineFees, jobCosts });
+    onSubmit({ jobId, reason: reason.trim(), returnToTech, machineFees, jobCosts });
   };
 
   const field = (key: string, label: string, value: string, set: (v: string) => void) => (
@@ -214,6 +220,11 @@ export function BillAdjustDialog({
           fullWidth
           multiline
           minRows={2}
+        />
+        <FormControlLabel
+          sx={{ mt: 1 }}
+          control={<Checkbox checked={returnToTech} onChange={(e) => setReturnToTech(e.target.checked)} data-testid="bill-adjust-return" />}
+          label="ส่งกลับให้ช่างตรวจการแก้ไขและส่งตรวจอีกรอบ (ช่างได้แจ้งเตือนว่าแก้อะไร)"
         />
         {errs.form ? (
           <Alert severity="warning" sx={{ mt: 1 }}>

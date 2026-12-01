@@ -196,6 +196,28 @@ export default function Nav() {
     };
   }, [status, has]);
 
+  // FB-06 (Feedback 30/11/69): ตัวเลขรอดำเนินการของเมนูอื่น ๆ — อัปเดตทุก 60 วินาที / เมื่อกลับมาที่แท็บ
+  const [navCounts, setNavCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (status !== "authed") return;
+    let active = true;
+    const load = () =>
+      api
+        .navCounts()
+        .then((r) => active && setNavCounts(r.counts ?? {}))
+        .catch(() => {});
+    load();
+    const t = setInterval(load, 60_000);
+    window.addEventListener("focus", load);
+    window.addEventListener("woms:queue-changed", load);
+    return () => {
+      active = false;
+      clearInterval(t);
+      window.removeEventListener("focus", load);
+      window.removeEventListener("woms:queue-changed", load);
+    };
+  }, [status]);
+
   // หน้ามือถือช่าง (/m) ไม่มีเมนูข้างถาวร — เปิดเป็น Drawer จากปุ่มเมนูในแถบบน (WS-02)
   const techMode = isTechModePath(path);
   if (status !== "authed") return null;
@@ -211,7 +233,7 @@ export default function Nav() {
   const isActive = (href: string) => href === current && !settingsOn;
 
   const count = (l: NavLink) =>
-    l.href === "/chats" ? <Count n={unreadRooms} red /> : l.href === "/group-chat" ? <Count n={groupUnread} red /> : l.href === "/service-queue" ? <Count n={queueTodo} red /> : null;
+    l.href === "/chats" ? <Count n={unreadRooms} red /> : l.href === "/group-chat" ? <Count n={groupUnread} red /> : l.href === "/service-queue" ? <Count n={queueTodo} red /> : navCounts[l.href] ? <Count n={navCounts[l.href]} red /> : null;
 
   const item = (l: NavLink, iconKey: string, label = l.label) => {
     const on = isActive(l.href);
@@ -285,7 +307,11 @@ export default function Nav() {
       {settingsLinks.length ? (
         <Box component={Link} href="/settings" aria-current={settingsOn ? "page" : undefined} sx={itemSx(settingsOn)}>
           <Svg k="settings" />
-          ตั้งค่า
+          <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+            ตั้งค่า
+          </Box>
+          {/* FB-06: คำขออนุมัติอยู่ในหมวดตั้งค่า */}
+          <Count n={navCounts["/approvals"] ?? 0} red />
         </Box>
       ) : null}
     </Box>

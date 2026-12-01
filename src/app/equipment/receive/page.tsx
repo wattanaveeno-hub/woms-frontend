@@ -30,6 +30,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import Autocomplete from "@mui/material/Autocomplete";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
@@ -41,7 +42,7 @@ import NumberInput from "@/components/NumberInput";
 import type { EquipmentReceipt, Options, Partner, WarrantyPreset } from "@/lib/types";
 import { WomsEmptyState, WomsErrorState, WomsLinkTabs, WomsLoadingState, WomsPageHeader, WomsPermissionGate } from "@/components/woms";
 import { equipmentTabs } from "@/lib/equipmentTabs";
-import { activeReceiptMachines, receiptStatusLabel, splitSerials, receiptTotals, type ReceiptLineDraft } from "@/lib/equipmentReceipt";
+import { activeReceiptMachines, emptyManualWarranty, manualWarrantyPayload, receiptStatusLabel, splitSerials, receiptTotals, type ReceiptLineDraft } from "@/lib/equipmentReceipt";
 import Checkbox from "@mui/material/Checkbox";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -54,7 +55,13 @@ const today = () => {
   const d = new Date(Date.now() + 7 * 3600 * 1000);
   return d.toISOString().slice(0, 10);
 };
-const emptyLine = (): ReceiptLineDraft => ({ model: "", quantityText: "", serialsText: "", condition: "NEW", unitCostText: "" });
+const emptyLine = (presetId = "NONE"): ReceiptLineDraft => ({ model: "", quantityText: "", serialsText: "", condition: "NEW", unitCostText: "", warrantyPresetId: presetId, manualWarranties: [] });
+const CONDITION_OPTIONS = [
+  { value: "NEW", label: "เครื่องใหม่ (NEW)" },
+  { value: "USED", label: "เครื่องเก่า (USED)" },
+  { value: "DEMO", label: "เครื่อง DEMO" },
+] as const;
+const conditionLabel = (c: string) => CONDITION_OPTIONS.find((o) => o.value === c)?.label ?? "";
 const thDate = (iso: string) => {
   if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || "–";
   // UAT 2026-11-16: วว/ดด/ปปปป (ค.ศ.)
@@ -107,6 +114,9 @@ function ReceiptRow({ r, canEdit, canSeeCost, onChanged }: { r: EquipmentReceipt
                   <Typography variant="subtitle2">
                     {l.model}
                     {l.category ? ` · ${l.category}` : ""} · {l.quantity} เครื่อง
+                    {conditionLabel(l.condition) ? ` · ${conditionLabel(l.condition)}` : ""}
+                    {l.warrantyPresetName ? ` · ประกัน ${l.warrantyPresetName}` : ""}
+                    {l.manualWarrantyCount ? ` · ประกันกรอกเอง ${l.manualWarrantyCount} ชุด` : ""}
                     {canSeeCost && l.unitCost !== undefined && l.unitCost !== null ? (
                       <Box component="span" sx={{ fontWeight: 400, color: "text.secondary" }} data-testid="receipt-line-cost">
                         {" "}· ต้นทุน {fmtMoney(l.unitCost)}/เครื่อง (รวม {fmtMoney(l.lineCost ?? 0)})
@@ -327,16 +337,19 @@ function ReceivePageInner() {
     Promise.all([
       api.getOptions(),
       api.listWarrantyPresets().catch(() => ({ items: [] as WarrantyPreset[] })),
-      api.listPartners({ type: "SUPPLIER" }).catch(() => ({ items: [] as Partner[] })),
-      api.listPartners({ type: "BOTH" }).catch(() => ({ items: [] as Partner[] })),
+      api.listSuppliers().catch(() => ({ items: [] as { id: string; name: string }[] })),
     ])
-      .then(([o, p, s1, s2]) => {
+      .then(([o, p, s1]) => {
         setOptions(o);
         setPresets(p.items);
-        setSuppliers([...s1.items, ...s2.items]);
+        setSuppliers(s1.items as Partner[]);
         setWarehouse((w) => w || (o.warehouses.length === 1 ? o.warehouses[0] : ""));
         const def = p.items.find((x) => x.isDefault);
-        if (def) setPresetId((v) => v || def.id);
+        if (def) {
+          setPresetId((v) => v || def.id);
+          // FB-07: ประกันอยู่ที่รุ่น — บรรทัดที่ยังไม่เลือกเองใช้โปรไฟล์ตั้งต้น
+          setLines((ls) => ls.map((l) => (l.warrantyPresetId === "NONE" && !l.model ? { ...l, warrantyPresetId: def.id } : l)));
+        }
       })
       .catch((e) => setLoadError(e instanceof ApiError ? e.message : "โหลดข้อมูลตั้งต้นไม่สำเร็จ"));
   }, []);
@@ -357,8 +370,9 @@ function ReceivePageInner() {
   const setLine = (i: number, patch: Partial<ReceiptLineDraft>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   const fieldErr = (f: string) => (err?.field === f ? err.message : undefined);
 
+  const newLine = () => emptyLine(presetId || "NONE");
   const reset = () => {
-    setLines([emptyLine()]);
+    setLines([newLine()]);
     setRefNo("");
     setNote("");
     setErr(null);
@@ -373,6 +387,8 @@ function ReceivePageInner() {
     for (let i = 0; i < lines.length; i++) {
       if (!lines[i].model) return setErr({ field: `lines.${i}.model`, message: `รายการที่ ${i + 1}: ต้องเลือกรุ่นเครื่อง` });
       if (!(Number(lines[i].quantityText) >= 1)) return setErr({ field: `lines.${i}.quantity`, message: `รายการที่ ${i + 1}: กรุณากรอกจำนวน (อย่างน้อย 1)` });
+      const mw = manualWarrantyPayload(lines[i].manualWarranties);
+      if (mw.error) return setErr({ field: `lines.${i}.warranties.${mw.error.index}.months`, message: `รายการที่ ${i + 1}: ${mw.error.message}` });
     }
     setBusy(true);
     try {
@@ -382,7 +398,6 @@ function ReceivePageInner() {
         supplierId: supplierId || undefined,
         supplier: supplierId ? undefined : supplierText.trim(),
         refNo: refNo.trim(),
-        warrantyPresetId: presetId || undefined,
         note: note.trim(),
         lines: lines.map((l) => ({
           model: l.model,
@@ -390,6 +405,8 @@ function ReceivePageInner() {
           serials: splitSerials(l.serialsText),
           condition: l.condition,
           ...(String(l.unitCostText ?? "").trim() ? { unitCost: Number(l.unitCostText) } : {}),
+          warrantyPresetId: l.warrantyPresetId || "NONE",
+          warranties: manualWarrantyPayload(l.manualWarranties).items,
         })),
       });
       setDone(r);
@@ -456,46 +473,67 @@ function ReceivePageInner() {
                   InputLabelProps={{ shrink: true }}
                   inputProps={{ max: today(), "data-testid": "rcv-date" }}
                   error={!!fieldErr("inboundDate")}
-                  helperText={fieldErr("inboundDate") ?? "ประกันจากโปรไฟล์เริ่มนับวันนี้"}
+                  helperText={fieldErr("inboundDate") ?? "ประกันเริ่มนับวันนี้ (กำหนดประกันแยกตามรุ่นด้านล่าง)"}
                 />
-                <TextField
-                  select
-                  label="ผู้จัดจำหน่าย (คู่ค้า)"
-                  value={supplierId}
-                  onChange={(e) => setSupplierId(e.target.value)}
-                  error={!!fieldErr("supplierId")}
-                  helperText={fieldErr("supplierId") ?? (supplierId ? " " : "ไม่มีในรายการ? พิมพ์ชื่อในช่องถัดไป")}
-                >
-                  <MenuItem value="">— ไม่เลือก —</MenuItem>
-                  {suppliers.map((p) => (
-                    <MenuItem key={p.id} value={p.id}>
-                      {p.name}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <TextField
-                  label="ชื่อผู้จัดจำหน่าย (พิมพ์เอง)"
-                  value={supplierText}
-                  disabled={!!supplierId}
-                  onChange={(e) => setSupplierText(e.target.value)}
-                  helperText=" "
+                {/* FB-09: ผู้จัดจำหน่ายเป็นข้อมูลพื้นฐาน — ค้นจากรายการ หรือพิมพ์ชื่อใหม่แล้วกด "เพิ่มเป็นผู้จัดจำหน่าย" */}
+                <Autocomplete
+                  freeSolo
+                  options={suppliers}
+                  getOptionLabel={(o) => (typeof o === "string" ? o : o.name)}
+                  value={suppliers.find((p) => p.id === supplierId) ?? (supplierText || null)}
+                  inputValue={supplierText}
+                  onInputChange={(_, v, reason) => {
+                    if (reason === "reset") return;
+                    setSupplierText(v);
+                    const hit = suppliers.find((p) => p.name.trim().toLowerCase() === v.trim().toLowerCase());
+                    setSupplierId(hit?.id ?? "");
+                  }}
+                  onChange={(_, v) => {
+                    if (v && typeof v !== "string") {
+                      setSupplierId(v.id);
+                      setSupplierText(v.name);
+                    } else {
+                      setSupplierId("");
+                      setSupplierText(typeof v === "string" ? v : "");
+                    }
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      label="ผู้จัดจำหน่าย (คู่ค้า)"
+                      error={!!fieldErr("supplierId")}
+                      helperText={fieldErr("supplierId") ?? (suppliers.length ? "พิมพ์ค้นหา หรือพิมพ์ชื่อใหม่" : "ยังไม่มีผู้จัดจำหน่าย — พิมพ์ชื่อแล้วกดเพิ่ม")}
+                      inputProps={{ ...params.inputProps, "data-testid": "rcv-supplier" }}
+                    />
+                  )}
                 />
+                <Box sx={{ display: "flex", alignItems: "flex-start", pt: 1 }}>
+                  {supplierText.trim() && !supplierId ? (
+                    <Button
+                      variant="outlined"
+                      startIcon={<AddIcon />}
+                      data-testid="rcv-supplier-add"
+                      onClick={async () => {
+                        try {
+                          const p = await api.quickCreateSupplier(supplierText.trim());
+                          setSuppliers((ls) => (ls.some((x) => x.id === p.id) ? ls : [...ls, p as unknown as Partner].sort((a, b) => a.name.localeCompare(b.name, "th"))));
+                          setSupplierId(p.id);
+                          setSupplierText(p.name);
+                          toast.success(p.existed ? `เลือก "${p.name}" ที่มีอยู่แล้ว` : `เพิ่มผู้จัดจำหน่าย "${p.name}" แล้ว`);
+                        } catch (e) {
+                          toast.error(e instanceof ApiError ? e.message : "เพิ่มผู้จัดจำหน่ายไม่สำเร็จ");
+                        }
+                      }}
+                    >
+                      เพิ่ม &quot;{supplierText.trim()}&quot; เป็นผู้จัดจำหน่าย
+                    </Button>
+                  ) : (
+                    <Typography variant="body2" color="text.secondary">
+                      จัดการรายชื่อได้ที่ ข้อมูลพื้นฐาน › ผู้จัดจำหน่าย
+                    </Typography>
+                  )}
+                </Box>
                 <TextField label="เลขที่ใบส่งของ / PO" value={refNo} onChange={(e) => setRefNo(e.target.value)} inputProps={{ maxLength: 60 }} />
-                <TextField
-                  select
-                  label="โปรไฟล์ประกัน"
-                  value={presetId}
-                  onChange={(e) => setPresetId(e.target.value)}
-                  error={!!fieldErr("warrantyPresetId")}
-                  helperText={fieldErr("warrantyPresetId") ?? " "}
-                >
-                  <MenuItem value="">— ไม่ตั้งประกัน —</MenuItem>
-                  {presets.map((p) => (
-                    <MenuItem key={p.id} value={p.id}>
-                      {p.name}
-                    </MenuItem>
-                  ))}
-                </TextField>
                 <TextField
                   label="หมายเหตุ"
                   value={note}
@@ -511,33 +549,41 @@ function ReceivePageInner() {
             <Paper variant="outlined" sx={{ p: 2.5 }}>
               <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
                 <Typography variant="h6">รายการเครื่องที่รับ</Typography>
-                <Button startIcon={<AddIcon />} onClick={() => setLines((ls) => [...ls, emptyLine()])} disabled={lines.length >= 50}>
+                <Button startIcon={<AddIcon />} onClick={() => setLines((ls) => [...ls, newLine()])} disabled={lines.length >= 50}>
                   เพิ่มรุ่น
                 </Button>
               </Stack>
-              <Stack spacing={2} divider={<Divider flexItem />}>
+              {/* FB-01: แต่ละรุ่นเป็นกล่องแยก หัว "รุ่นเครื่อง (n)" */}
+              <Stack spacing={2}>
                 {lines.map((l, i) => {
                   const t = totals.lines[i];
                   return (
-                    <Box key={i} data-testid="rcv-line">
+                    <Paper key={i} variant="outlined" data-testid="rcv-line" sx={{ p: 2, borderLeft: 4, borderLeftColor: "primary.main" }}>
+                      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 700 }} data-testid={`rcv-line-title-${i}`}>
+                          รุ่นเครื่อง ({i + 1}){l.model ? ` · ${l.model}` : ""}
+                          {t.quantity ? <Box component="span" sx={{ fontWeight: 400, color: "text.secondary" }}>{` · ${t.quantity} เครื่อง`}</Box> : null}
+                        </Typography>
+                      </Stack>
                       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", sm: "2fr 1fr 1fr 1fr auto" }, gap: 1.5, alignItems: "start" }}>
-                        <TextField
-                          select
-                          required
-                          label={`รุ่นเครื่อง (${i + 1})`}
-                          value={l.model}
-                          onChange={(e) => setLine(i, { model: e.target.value })}
-                          error={!!fieldErr(`lines.${i}.model`)}
-                          helperText={fieldErr(`lines.${i}.model`) ?? " "}
+                        {/* FB-02: พิมพ์ค้นหารุ่นได้ */}
+                        <Autocomplete
+                          options={options.models}
+                          value={l.model || null}
+                          onChange={(_, v) => setLine(i, { model: v ?? "" })}
+                          noOptionsText="ไม่พบรุ่น — เพิ่มรุ่นได้ที่ ข้อมูลพื้นฐาน › รุ่นเครื่อง"
                           sx={{ gridColumn: { xs: "1 / -1", sm: "auto" } }}
-                          inputProps={{ "data-testid": `rcv-model-${i}` }}
-                        >
-                          {options.models.map((m) => (
-                            <MenuItem key={m} value={m}>
-                              {m}
-                            </MenuItem>
-                          ))}
-                        </TextField>
+                          renderInput={(params) => (
+                            <TextField
+                              {...params}
+                              required
+                              label="รุ่นเครื่อง (พิมพ์ค้นหา)"
+                              error={!!fieldErr(`lines.${i}.model`)}
+                              helperText={fieldErr(`lines.${i}.model`) ?? " "}
+                              inputProps={{ ...params.inputProps, "data-testid": `rcv-model-${i}` }}
+                            />
+                          )}
+                        />
                         <NumberInput
                           required
                           integer
@@ -549,8 +595,11 @@ function ReceivePageInner() {
                           inputProps={{ "data-testid": `rcv-qty-${i}`, maxLength: 3 }}
                         />
                         <TextField select label="สภาพ" value={l.condition} onChange={(e) => setLine(i, { condition: e.target.value as any })} helperText=" ">
-                          <MenuItem value="NEW">เครื่องใหม่</MenuItem>
-                          <MenuItem value="USED">เครื่องเก่า</MenuItem>
+                          {CONDITION_OPTIONS.map((o) => (
+                            <MenuItem key={o.value} value={o.value}>
+                              {o.label}
+                            </MenuItem>
+                          ))}
                         </TextField>
                         <NumberInput
                           label="ต้นทุน/เครื่อง (บาท)"
@@ -562,7 +611,7 @@ function ReceivePageInner() {
                         />
                         <IconButton
                           aria-label={`ลบรายการที่ ${i + 1}`}
-                          onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, k) => k !== i) : [emptyLine()]))}
+                          onClick={() => setLines((ls) => (ls.length > 1 ? ls.filter((_, k) => k !== i) : [newLine()]))}
                           sx={{ mt: 1 }}
                         >
                           <DeleteOutlineIcon />
@@ -598,7 +647,70 @@ function ReceivePageInner() {
                           inputProps={{ "data-testid": `rcv-serials-${i}`, style: { fontFamily: "monospace" } }}
                         />
                       )}
-                    </Box>
+                      {/* FB-07/FB-08: ประกันแยกตามรุ่น — เลือกโปรไฟล์ และ/หรือ กรอกเอง */}
+                      <Box sx={{ mt: 2, p: 1.5, borderRadius: 1, bgcolor: "action.hover" }} data-testid={`rcv-warranty-${i}`}>
+                        <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                          ประกันของรุ่นนี้ (เริ่มนับวันรับเข้า)
+                        </Typography>
+                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr auto" }, gap: 1.5, alignItems: "start" }}>
+                          <TextField
+                            select
+                            size="small"
+                            label="โปรไฟล์ประกัน"
+                            value={l.warrantyPresetId ?? "NONE"}
+                            onChange={(e) => setLine(i, { warrantyPresetId: e.target.value })}
+                            error={!!fieldErr(`lines.${i}.warrantyPresetId`)}
+                            helperText={fieldErr(`lines.${i}.warrantyPresetId`) ?? " "}
+                            inputProps={{ "data-testid": `rcv-preset-${i}` }}
+                          >
+                            <MenuItem value="NONE">— ไม่ใช้โปรไฟล์ —</MenuItem>
+                            {presets.map((p) => (
+                              <MenuItem key={p.id} value={p.id}>
+                                {p.name}
+                              </MenuItem>
+                            ))}
+                          </TextField>
+                          <Button
+                            size="small"
+                            startIcon={<AddIcon />}
+                            onClick={() => setLine(i, { manualWarranties: [...(l.manualWarranties ?? []), emptyManualWarranty()] })}
+                            disabled={(l.manualWarranties ?? []).length >= 5}
+                            data-testid={`rcv-warranty-add-${i}`}
+                            sx={{ mt: 0.5 }}
+                          >
+                            กรอกประกันเอง
+                          </Button>
+                        </Box>
+                        {(l.manualWarranties ?? []).map((w, k) => {
+                          const setW = (patch: Partial<typeof w>) =>
+                            setLine(i, { manualWarranties: (l.manualWarranties ?? []).map((x, n) => (n === k ? { ...x, ...patch } : x)) });
+                          return (
+                            <Box key={k} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", sm: "1.2fr 1.5fr 0.8fr 1.2fr auto" }, gap: 1.5, alignItems: "start", mt: 1 }}>
+                              <TextField select size="small" label="ประเภทประกัน" value={w.provider} onChange={(e) => setW({ provider: e.target.value as typeof w.provider })}>
+                                <MenuItem value="BRAND">ประกัน Supplier</MenuItem>
+                                <MenuItem value="AGENT">ประกันบริษัท (ETE)</MenuItem>
+                                <MenuItem value="OTHER">ประกันอื่น ๆ</MenuItem>
+                              </TextField>
+                              <TextField size="small" label="ผู้ให้ประกัน / ขอบเขต" value={w.providerName} onChange={(e) => setW({ providerName: e.target.value })} inputProps={{ maxLength: 200 }} />
+                              <NumberInput
+                                size="small"
+                                integer
+                                required
+                                label="กี่เดือน"
+                                value={w.monthsText}
+                                onValueChange={(text) => setW({ monthsText: text })}
+                                error={!!fieldErr(`lines.${i}.warranties.${k}.months`)}
+                                inputProps={{ maxLength: 3, "data-testid": `rcv-warranty-months-${i}-${k}` }}
+                              />
+                              <DateField size="small" label="เริ่มนับ (ว่าง = วันรับเข้า)" value={w.start} onChange={(e) => setW({ start: e.target.value })} InputLabelProps={{ shrink: true }} />
+                              <IconButton aria-label={`ลบประกันที่ ${k + 1}`} onClick={() => setLine(i, { manualWarranties: (l.manualWarranties ?? []).filter((_, n) => n !== k) })}>
+                                <DeleteOutlineIcon />
+                              </IconButton>
+                            </Box>
+                          );
+                        })}
+                      </Box>
+                    </Paper>
                   );
                 })}
               </Stack>
@@ -773,8 +885,9 @@ function ReceiptMonthlyCard({ refreshKey }: { refreshKey: number }) {
     };
   }, [refreshKey]);
   const monthLabel = (m: string) => {
-    const [y, mm] = m.split("-").map(Number);
-    return new Date(Date.UTC(y, mm - 1, 1)).toLocaleDateString("th-TH", { month: "short", year: "numeric", timeZone: "UTC" });
+    // FB-10: วันที่ทั้งระบบเป็น ค.ศ. ตัวเลข — เดือนแสดงเป็น ดด/ปปปป
+    const [y, mm] = m.split("-");
+    return y && mm ? `${mm}/${y}` : m;
   };
   if (err) return <Alert severity="warning" sx={{ mb: 2 }}>{err}</Alert>;
   if (!rows) return null;

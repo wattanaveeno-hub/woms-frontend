@@ -109,6 +109,17 @@ export default function DashboardActionBoard({
     items.push({ key: "replied", count: queue.techReplied, title: "ช่างตอบแล้ว รอ Admin รับคิว", detail: "ตรวจวันเวลาที่ช่างรับ แล้วส่งให้เซลล์ยืนยันกับลูกค้า", href: "/service-queue", cta: "รับคิว", tone: "amber", primary: true });
   if (reschedule.length)
     items.push({ key: "resched", count: reschedule.length, title: "ช่างขอเลื่อนนัด", detail: names(reschedule), href: reschedule.length === 1 ? `/jobs/${reschedule[0].jobId}` : "/jobs?status=OPEN", cta: "พิจารณา", tone: "amber" });
+  // FB-27 (Feedback 30/11/69): คิวที่อาจซ้ำ — ประเภทงานเดียวกัน ลูกค้า/สาขาเดียวกัน หรือเครื่องเดียวกัน
+  if (queue?.duplicates)
+    items.push({
+      key: "dup",
+      count: queue.duplicates,
+      title: "คิวที่อาจซ้ำ",
+      detail: (queue.duplicateItems ?? []).slice(0, 3).map((d) => `${d.queueNo} ซ้ำกับ ${d.duplicateOf.join(", ")}`).join(" · ") || "ตรวจแล้วยกเลิกคิวที่ไม่ต้องใช้",
+      href: "/service-queue?dup=1",
+      cta: "ตรวจคิวซ้ำ",
+      tone: "amber",
+    });
   if (queue?.readyToOpen)
     items.push({ key: "ready", count: queue.readyToOpen, title: "ลูกค้ายืนยันแล้ว รอเปิด JN", detail: "Admin กดเปิดใบงานจากคิวที่ลูกค้าตกลงแล้ว", href: "/service-queue", cta: "เปิด JN", tone: "blue", primary: true });
   if (submitted.length)
@@ -286,6 +297,7 @@ export default function DashboardActionBoard({
                 {[
                   { label: "เครื่องใหม่ในคลัง", n: equipDash.inStockNew ?? 0, href: "/equipment?status=IN_STOCK&condition=NEW" },
                   { label: "เครื่องเก่า (used) ในคลัง", n: equipDash.inStockUsed, href: "/equipment?status=IN_STOCK&condition=USED" },
+                  { label: "เครื่อง DEMO ในคลัง", n: equipDash.inStockDemo ?? 0, href: "/equipment?status=IN_STOCK&condition=DEMO" },
                   { label: "รอ SN", n: equipDash.needsSerial, href: "/equipment?serialState=TEMP" },
                 ].map((r) => (
                   <Link key={r.label} href={r.href} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, textDecoration: "none", color: "inherit", padding: "4px 0" }}>

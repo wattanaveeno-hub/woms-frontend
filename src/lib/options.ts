@@ -145,6 +145,7 @@ export const jobTypeLabel: Record<JobType, string> = {
   INSTALL_SALE: "ติดตั้งขาย",
   INSTALL_HIRE_PURCHASE: "ติดตั้งเช่าซื้อ",
   RETRIEVE: "เก็บเครื่อง",
+  DELIVERY: "ส่งเครื่อง",
   PART_REPLACE: "เปลี่ยนอะไหล่",
   OTHER: "อื่น ๆ",
 };

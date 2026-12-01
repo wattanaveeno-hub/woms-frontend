@@ -5,6 +5,7 @@
 // ใช้ร่วมกันระหว่างบิลช่างและงวดสัญญา
 // ---------------------------------------------------------------------------
 import { useEffect, useRef, useState } from "react";
+import { bangkokDateTime } from "@/lib/date";
 import { fmtDate } from "@/lib/date";
 import DateField from "@/components/DateField";
 import Alert from "@mui/material/Alert";
@@ -36,7 +37,8 @@ import {
 import NumberInput from "@/components/NumberInput";
 
 const baht = (n: number) => (Number(n) || 0).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const dt = (iso?: string) => (iso ? new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" }) : "");
+// FB-10: วว/ดด/ปปปป ทั้งระบบ
+const dt = (iso?: string) => (iso ? bangkokDateTime(iso) : "");
 
 export function PaymentSummaryLine({ summary }: { summary?: PaymentSummary }) {
   if (!summary) return null;

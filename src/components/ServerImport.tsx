@@ -40,6 +40,13 @@ import UploadFileIcon from "@mui/icons-material/UploadFile";
 /** ~8MB base64 ≈ ไฟล์ 6MB — ตรงกับเพดาน body ของ backend (12MB) */
 const MAX_FILE_BYTES = 6 * 1024 * 1024;
 
+/** รายงานนำเข้าที่แนบมากับ error (422 = ไม่มีแถวที่ผ่าน) */
+function importReportOf(err: unknown): ImportReport | null {
+  if (!(err instanceof ApiError)) return null;
+  const b = err.body as Partial<ImportReport> | undefined;
+  return b && Array.isArray(b.errors) && typeof b.total === "number" ? (b as ImportReport) : null;
+}
+
 export default function ServerImport({
   label,
   perm,
@@ -95,7 +102,12 @@ export default function ServerImport({
       const r = await onImport(b64, true, f.name);
       setReport(r);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "อ่านไฟล์ไม่สำเร็จ");
+      // FB-11 (Feedback 30/11/69): ทุกแถวไม่ผ่าน → API ตอบ 422 พร้อมรายงานรายแถว — แสดงรายงาน ไม่ใช่แค่ "เกิดข้อผิดพลาด"
+      const rep = importReportOf(err);
+      if (rep) {
+        setReport(rep);
+        toast.error(`ไฟล์นี้ไม่มีแถวที่นำเข้าได้ — ดูเหตุผลรายแถวด้านล่าง (${rep.errors.length} รายการ)`);
+      } else toast.error(err instanceof ApiError ? err.message : "อ่านไฟล์ไม่สำเร็จ");
       setPending(null);
     } finally {
       setBusy(false);
@@ -112,7 +124,12 @@ export default function ServerImport({
       toast.success(`นำเข้าสำเร็จ ${r.created} จาก ${r.total} แถว`);
       onDone?.();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "นำเข้าไม่สำเร็จ");
+      const rep = importReportOf(err);
+      if (rep) {
+        setReport(rep);
+        setPending(null);
+        toast.error(`นำเข้าไม่สำเร็จทุกแถว — ดูเหตุผลรายแถวด้านล่าง`);
+      } else toast.error(err instanceof ApiError ? err.message : "นำเข้าไม่สำเร็จ");
     } finally {
       setBusy(false);
     }

@@ -104,6 +104,9 @@ export default function NewServiceQueuePage() {
             const q = await sqApi.create(values);
             await afterCreate(q.id);
             toast.success(`เปิดคิว ${q.queueNo} แล้ว — รอ Admin จัดช่าง`);
+            // FB-12: คิวที่อาจซ้ำ (ประเภทงานเดียวกัน ลูกค้า/สาขา/เครื่องเดียวกัน) — ไม่บล็อก แจ้งให้ตรวจ
+            const dup = (q as any).possibleDuplicates as string[] | undefined;
+            if (dup?.length) toast.error(`คิวนี้อาจซ้ำกับ ${dup.join(", ")} — ตรวจแล้วยกเลิกคิวที่ไม่ต้องใช้`);
             window.dispatchEvent(new Event("woms:queue-changed"));
             router.push(`/service-queue/${q.id}`);
           } catch (e) {

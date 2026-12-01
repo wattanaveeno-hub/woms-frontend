@@ -15,6 +15,16 @@ export interface LineRuleFields {
   pmRounds?: number;
   pmEveryMonths?: number;
   pmYears?: number;
+  /** FB-29 ระยะสัญญาเช่า (เดือน) */
+  pmMonths?: number;
+}
+
+/** FB-29: ข้อความระยะสัญญาเช่า — เดือน (ใหม่) หรือ ปี (ข้อมูลเดิม) */
+export function rentalTermText(months?: number, years?: number): string {
+  const m = Number(months ?? 0) || 0;
+  if (m > 0) return `${m} เดือน`;
+  const y = Number(years ?? 0) || 0;
+  return y > 0 ? `${y} ปี` : "—";
 }
 
 export function lineFieldIssues(jobType: string, f: LineRuleFields): { field: string; message: string }[] {
@@ -31,7 +41,7 @@ export function lineFieldIssues(jobType: string, f: LineRuleFields): { field: st
     if (!(Number(f.pmRounds ?? 0) >= 1)) out.push({ field: "pmRounds", message: "PM แบบ Package ต้องระบุจำนวนรอบอย่างน้อย 1 รอบ" });
     if (!(every >= 1)) out.push({ field: "pmEveryMonths", message: "PM แบบ Package ต้องระบุความถี่ (ทุกกี่เดือน)" });
   } else if (f.pmMode === "RENTAL") {
-    if (!(Number(f.pmYears ?? 0) >= 1)) out.push({ field: "pmYears", message: "PM แบบเช่าต้องระบุระยะสัญญาอย่างน้อย 1 ปี" });
+    if (!(Number(f.pmMonths ?? 0) >= 1) && !(Number(f.pmYears ?? 0) >= 1)) out.push({ field: "pmMonths", message: "PM แบบเช่าต้องระบุระยะสัญญาอย่างน้อย 1 เดือน" });
     if (!(every >= 1)) out.push({ field: "pmEveryMonths", message: "PM แบบเช่าต้องระบุความถี่ (ทุกกี่เดือน)" });
   }
   return out;

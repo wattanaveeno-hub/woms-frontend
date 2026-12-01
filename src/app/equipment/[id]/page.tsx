@@ -237,7 +237,7 @@ export default function EquipmentDetailPage() {
           <Link href={`/equipment/${eq.replacedById}`} className="code">
             {eq.replacedBySerial || eq.replacedById}
           </Link>
-          {eq.replacedAt ? ` เมื่อ ${eq.replacedAt}` : ""} — ประวัติของแต่ละเครื่องแยกกัน
+          {eq.replacedAt ? ` เมื่อ ${fmtDate(eq.replacedAt)}` : ""} — ประวัติของแต่ละเครื่องแยกกัน
         </Alert>
       ) : null}
       {eq.replacesId ? (
@@ -246,7 +246,7 @@ export default function EquipmentDetailPage() {
           <Link href={`/equipment/${eq.replacesId}`} className="code">
             {eq.replacesSerial || eq.replacesId}
           </Link>
-          {eq.replacedAt ? ` เมื่อ ${eq.replacedAt}` : ""}
+          {eq.replacedAt ? ` เมื่อ ${fmtDate(eq.replacedAt)}` : ""}
         </Alert>
       ) : null}
 

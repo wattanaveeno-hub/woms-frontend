@@ -7,6 +7,7 @@
 // - มีแถวผิดแม้แถวเดียว = ยืนยันไม่ได้ (ทั้งไฟล์หรือไม่เลย)
 // - ยืนยันด้วย fileHash ของไฟล์ที่ตรวจ · ส่งซ้ำ/เน็ตหลุดแล้วกดใหม่ = ได้ผลเดิม ไม่สร้างซ้ำ
 import { useRef, useState } from "react";
+import { bangkokDateTime } from "@/lib/date";
 import { fmtDate } from "@/lib/date";
 import { ApiError, downloadFile, fileToBase64, request } from "@/lib/api";
 import { useAuth } from "@/lib/AuthContext";
@@ -267,7 +268,7 @@ export default function ContractImport({ onDone }: { onDone?: () => void }) {
               {history.length === 0 ? <Typography variant="body2">ยังไม่มีประวัติ</Typography> : null}
               {history.map((h) => (
                 <Typography key={h.batchId} variant="body2">
-                  {new Date(h.startedAt).toLocaleString("th-TH")} · {h.actorName} · {h.fileName || "-"} · {contractImportStatusLabel(h.status)} · สร้าง {h.created.length}/{h.total}
+                  {bangkokDateTime(h.startedAt)} · {h.actorName} · {h.fileName || "-"} · {contractImportStatusLabel(h.status)} · สร้าง {h.created.length}/{h.total}
                   {h.failure ? ` · ${h.failure}` : ""}
                 </Typography>
               ))}

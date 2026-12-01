@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { bangkokDateTime } from "@/lib/date";
 import Link from "next/link";
 import { apptRelative } from "@/lib/apptRelative";
 import { useRouter } from "next/navigation";
@@ -41,12 +42,15 @@ import { useAuth } from "@/lib/AuthContext";
  * Redesign: แท็บตามสิ่งที่ผู้ใช้ต้องทำ แทน dropdown สถานะ — แต่ละแท็บคือชุดตัวกรองเดิม (status / dateScope / stage)
  * นับจำนวนจากรายการทั้งหมดชุดเดียว (backend คืนทั้งชุดอยู่แล้ว) ให้เห็นทันทีว่าค้างตรงไหน
  */
-type TabKey = "todo" | "today" | "late" | "review" | "hold" | "closed" | "cancelled" | "all";
+type TabKey = "todo" | "today" | "late" | "review" | "allocate" | "hold" | "closed" | "cancelled" | "all";
 const TABS: { key: TabKey; label: string; set: { status: string; dateScope: string; stage: string } }[] = [
   { key: "todo", label: "ต้องทำ", set: { status: "OPEN", dateScope: "", stage: "" } },
   { key: "today", label: "วันนี้", set: { status: "OPEN", dateScope: "TODAY", stage: "" } },
   { key: "late", label: "เลยนัด", set: { status: "OPEN", dateScope: "OVERDUE", stage: "" } },
-  { key: "review", label: "รอตรวจปิด", set: { status: "OPEN", dateScope: "", stage: "SUBMITTED" } },
+  // FB-24: รอตรวจปิด = ส่งงานรอตรวจ (ใบงานเปิด) + ช่างปิดงานแล้วรอ Admin ตรวจ (ใบงานปิด)
+  { key: "review", label: "รอตรวจปิด", set: { status: "ALL", dateScope: "", stage: "REVIEW" } },
+  // FB-15: ใบงานติดตั้ง/ส่งเครื่องที่ยังไม่ได้จัดเครื่องจริง (เครื่องยังเป็นเลขชั่วคราว)
+  { key: "allocate", label: "รอจัดเครื่อง", set: { status: "OPEN", dateScope: "", stage: "ALLOCATE" } },
   { key: "hold", label: "พักงาน", set: { status: "HOLD", dateScope: "", stage: "" } },
   { key: "closed", label: "ปิดแล้ว", set: { status: "CLOSED", dateScope: "", stage: "" } },
   { key: "cancelled", label: "ยกเลิก", set: { status: "CANCELLED", dateScope: "", stage: "" } },
@@ -57,13 +61,18 @@ function tabOf(f: { status: string; dateScope: string; stage: string }): TabKey 
   const t = TABS.find((x) => x.set.status === f.status && x.set.dateScope === f.dateScope && x.set.stage === (f.stage || ""));
   return t?.key ?? "all";
 }
+/** FB-24 */
+function needsReview(j: JobListItem): boolean {
+  return (j.status === "OPEN" && (j as any).stage === "SUBMITTED") || (j.status === "CLOSED" && (j as any).closeReview?.status === "PENDING");
+}
 function countFor(key: TabKey, jobs: JobListItem[], today: string): number {
   const open = (j: JobListItem) => j.status === "OPEN";
   switch (key) {
     case "todo": return jobs.filter(open).length;
     case "today": return jobs.filter((j) => open(j) && j.jobDate === today).length;
     case "late": return jobs.filter((j) => open(j) && !!j.jobDate && j.jobDate < today).length;
-    case "review": return jobs.filter((j) => open(j) && (j as any).stage === "SUBMITTED").length;
+    case "review": return jobs.filter(needsReview).length;
+    case "allocate": return jobs.filter((j) => open(j) && ((j as any).machinesToAllocate ?? 0) > 0).length;
     case "hold": return jobs.filter((j) => j.status === "HOLD").length;
     case "closed": return jobs.filter((j) => j.status === "CLOSED").length;
     case "cancelled": return jobs.filter((j) => j.status === "CANCELLED").length;
@@ -82,7 +91,7 @@ function fmtOpened(iso?: string): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
+  return bangkokDateTime(d); // FB-10
 }
 
 export default function JobsPage() {
@@ -141,7 +150,7 @@ export default function JobsPage() {
         sort,
       });
       if (seq !== loadSeqRef.current) return;
-      setJobs(stage ? res.jobs.filter((j) => (j as any).stage === stage) : res.jobs);
+      setJobs((stage as string) === "REVIEW" ? res.jobs.filter(needsReview) : (stage as string) === "ALLOCATE" ? res.jobs.filter((j) => ((j as any).machinesToAllocate ?? 0) > 0) : stage ? res.jobs.filter((j) => (j as any).stage === stage) : res.jobs);
     } catch (e) {
       if (seq !== loadSeqRef.current) return;
       setError(e instanceof ApiError ? e.message : "โหลดข้อมูลไม่สำเร็จ");
@@ -273,6 +282,9 @@ export default function JobsPage() {
         const st = (j as any).stage as JobStage | undefined;
         const pending = (j.rescheduleRequests ?? []).some((r) => r.status === "PENDING");
         if (pending) return <Typography component="span" sx={{ fontSize: 13, fontWeight: 600, color: "#8a5606" }}>ขอเลื่อนนัด</Typography>;
+        if (j.status === "OPEN" && ((j as any).machinesToAllocate ?? 0) > 0)
+          return <Typography component="span" sx={{ fontSize: 13, fontWeight: 600, color: "#b3261e" }}>รอจัดเครื่อง {(j as any).machinesToAllocate} เครื่อง</Typography>;
+        if (j.status === "CLOSED" && (j as any).closeReview?.status === "PENDING") return <Typography component="span" sx={{ fontSize: 13, fontWeight: 600, color: "#8a5606" }}>รอตรวจปิดงาน</Typography>;
         return <Typography component="span" sx={{ fontSize: 13 }}>{st && j.status === "OPEN" ? JOB_STAGE_LABEL[st] : "—"}</Typography>;
       },
     },
@@ -283,7 +295,7 @@ export default function JobsPage() {
       label: "",
       width: 96,
       render: (j) => {
-        const review = j.status === "OPEN" && (j as any).stage === "SUBMITTED" && canReview;
+        const review = needsReview(j) && canReview;
         return (
           <Button
             size="small"

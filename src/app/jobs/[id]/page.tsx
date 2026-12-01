@@ -278,6 +278,47 @@ export default function JobDetailPage() {
         </Alert>
       ) : null}
 
+      {/* FB-15: ใบงานติดตั้ง/ส่งเครื่องที่ยังไม่ได้จัดเครื่องจริง */}
+      {job.status === "OPEN" && (job.jobType.startsWith("INSTALL") || job.jobType === "DELIVERY") && equipment.some((e) => !e.hasRealSerial) ? (
+        <Alert severity="error" sx={{ mb: 2 }} data-testid="job-needs-allocation">
+          ยังไม่ได้จัดเครื่อง {equipment.filter((e) => !e.hasRealSerial).length} เครื่อง (มีแต่รุ่น ยังไม่มี SN จากคลัง) — Admin เลือกเครื่องจริงที่การ์ดเครื่องด้านล่าง ก่อนช่างออกงาน
+        </Alert>
+      ) : null}
+      {/* FB-24: ช่างปิดงานแล้ว รอ Admin ตรวจ */}
+      {job.status === "CLOSED" && job.closeReview?.status === "PENDING" ? (
+        <Alert
+          severity="warning"
+          sx={{ mb: 2 }}
+          data-testid="job-close-review"
+          action={
+            has("jobs:edit") ? (
+              <Button
+                color="inherit"
+                size="small"
+                variant="outlined"
+                data-testid="job-close-review-btn"
+                onClick={async () => {
+                  try {
+                    const updated = await api.reviewJobClose(job.jobId);
+                    setJob(updated);
+                    setNotice({ kind: "ok", text: "บันทึกว่าตรวจปิดงานแล้ว" });
+                  } catch (e) {
+                    setNotice({ kind: "warn", text: e instanceof ApiError ? e.message : "บันทึกไม่สำเร็จ" });
+                  }
+                }}
+              >
+                ตรวจแล้ว
+              </Button>
+            ) : undefined
+          }
+        >
+          รอตรวจปิดงาน — {job.closeReview.closedByName} ปิดงานเมื่อ {bangkokDateTime(job.closeReview.closedAt)}
+        </Alert>
+      ) : job.status === "CLOSED" && job.closeReview?.status === "REVIEWED" ? (
+        <Alert severity="success" sx={{ mb: 2 }} data-testid="job-close-reviewed">
+          ตรวจปิดงานแล้ว โดย {job.closeReview.reviewedByName} เมื่อ {bangkokDateTime(job.closeReview.reviewedAt ?? "")}
+        </Alert>
+      ) : null}
       {notice ? (
         <Alert
           severity={notice.kind === "ok" ? "success" : "warning"}

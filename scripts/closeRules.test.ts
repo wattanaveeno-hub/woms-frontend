@@ -22,3 +22,11 @@ test("เหตุผลที่ยังปิดไม่ได้ครบ�
   assert.match(r.join(" "), /ลายเซ็นตรวจรับ/);
   assert.deepEqual(closeReasons({ pending: [], missingEvidence: 0, hasSignature: true }), []);
 });
+
+// Feedback 30/11/69 · FB-23: เครื่องที่ช่างแจ้งว่าดำเนินงานไม่ได้ (ย้ายไปคิวใหม่) ไม่นับเป็นเครื่องค้าง
+import { lineCannotService } from "../src/lib/closeRules.ts";
+test("FB-23 lineCannotService: FAILED + cannotService เท่านั้น", () => {
+  assert.equal(lineCannotService({ result: "FAILED", cannotService: true }), true);
+  assert.equal(lineCannotService({ result: "FAILED" }), false);
+  assert.equal(lineCannotService({ result: "DONE", cannotService: true }), false);
+});

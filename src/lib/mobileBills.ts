@@ -18,6 +18,7 @@ const GROUP: Record<string, MobileBillTab> = {
   UNDER_REVIEW: "review",
   APPROVED: "approved",
   PRINTED: "approved",
+  PAYMENT_APPROVAL: "approved",
   PAYMENT_PENDING: "approved",
   PAID: "approved",
 };

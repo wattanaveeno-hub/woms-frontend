@@ -6,9 +6,34 @@ export interface ReceiptLineDraft {
   quantityText: string;
   /** Serial บรรทัดละ 1 เครื่อง (รองรับคั่นด้วย , ; tab จากการวางจาก Excel) */
   serialsText: string;
-  condition: "" | "NEW" | "USED";
+  condition: "" | "NEW" | "USED" | "DEMO";
   /** BD-02 ต้นทุนต่อเครื่อง (บาท) — "" = ไม่ระบุ */
   unitCostText?: string;
+  /** FB-07 โปรไฟล์ประกันของรุ่นนี้ — "NONE" = ไม่ตั้ง · undefined = ใช้ค่าหัวใบ (ข้อมูลเก่า) */
+  warrantyPresetId?: string;
+  /** FB-08 ประกันที่กรอกเอง */
+  manualWarranties?: ManualWarrantyDraft[];
+}
+
+export interface ManualWarrantyDraft {
+  provider: "BRAND" | "AGENT" | "OTHER";
+  providerName: string;
+  monthsText: string;
+  /** "" = เริ่มนับวันรับเข้า */
+  start: string;
+}
+
+export const emptyManualWarranty = (): ManualWarrantyDraft => ({ provider: "BRAND", providerName: "", monthsText: "", start: "" });
+
+/** แปลงประกันที่กรอกเองเป็น payload · คืน error ข้อแรก (ข้อความ + index) เมื่อกรอกไม่ครบ */
+export function manualWarrantyPayload(list: ManualWarrantyDraft[] | undefined): { items: { provider: string; providerName: string; months: number; start: string }[]; error: { index: number; message: string } | null } {
+  const items: { provider: string; providerName: string; months: number; start: string }[] = [];
+  for (const [i, w] of (list ?? []).entries()) {
+    const months = Number(w.monthsText);
+    if (!Number.isInteger(months) || months < 1 || months > 240) return { items, error: { index: i, message: "จำนวนเดือนประกันต้องเป็นจำนวนเต็ม 1–240" } };
+    items.push({ provider: w.provider, providerName: w.providerName.trim(), months, start: w.start });
+  }
+  return { items, error: null };
 }
 
 /** แยก Serial จากช่องข้อความ: บรรทัดใหม่ / , / ; / tab · ตัดช่องว่าง · ตัดบรรทัดว่าง (ไม่ตัดซ้ำ — ให้ backend แจ้ง) */

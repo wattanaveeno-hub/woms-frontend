@@ -41,28 +41,35 @@ export function useUrlFilters<T extends FilterValues>(defaults: T): [T, (patch: 
   const defaultsRef = useRef(defaults);
   // hydration: เรนเดอร์ครั้งแรกต้องตรงกับฝั่งเซิร์ฟเวอร์ แล้วค่อยอ่าน URL ใน effect
   const [values, setValues] = useState<T>(defaultsRef.current);
+  // ค่าล่าสุดเก็บใน ref — ตัวตั้งค่าคำนวณค่าใหม่นอก updater ของ setState
+  //   (เดิมเรียก history.replaceState ใน updater → Next Router อัปเดตระหว่างเรนเดอร์
+  //    "Cannot update a component while rendering a different component" · พบที่หน้าแผนที่ 30 พ.ย. 2569)
+  const valuesRef = useRef<T>(defaultsRef.current);
 
   useEffect(() => {
-    setValues(readFromSearch(defaultsRef.current));
-    const onPop = () => setValues(readFromSearch(defaultsRef.current));
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    const apply = () => {
+      const v = readFromSearch(defaultsRef.current);
+      valuesRef.current = v;
+      setValues(v);
+    };
+    apply();
+    window.addEventListener("popstate", apply);
+    return () => window.removeEventListener("popstate", apply);
   }, []);
 
   const set = useCallback((patch: Partial<T>) => {
-    setValues((prev) => {
-      const next = { ...prev, ...patch };
-      if (typeof window !== "undefined") {
-        const sp = new URLSearchParams(window.location.search);
-        for (const [k, v] of Object.entries(next)) {
-          if (v === "" || v === defaultsRef.current[k]) sp.delete(k);
-          else sp.set(k, String(v));
-        }
-        const qs = sp.toString();
-        window.history.replaceState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+    const next = { ...valuesRef.current, ...patch } as T;
+    valuesRef.current = next;
+    setValues(next);
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      for (const [k, v] of Object.entries(next)) {
+        if (v === "" || v === defaultsRef.current[k]) sp.delete(k);
+        else sp.set(k, String(v));
       }
-      return next;
-    });
+      const qs = sp.toString();
+      window.history.replaceState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+    }
   }, []);
 
   return [values, set];

@@ -2,7 +2,9 @@
 
 // ฟอร์มเปิดคิว (QUEUE 01) — แยกการ์ด รายละเอียดงาน / ลูกค้าและสถานที่ / เครื่อง ตามฟอร์มเปิดงานเดิม
 // ใช้ตัวเลือกเดิมของระบบ (ประเภทงาน ประเภทลูกค้า ฐานลูกค้า/สาขา) · ยังไม่บังคับ SN · ไม่มีช่าง/วันนัดจริง
-import EquipmentModelFields from "@/components/EquipmentModelFields";
+import EquipmentModelFields, { loadEquipmentModelRows } from "@/components/EquipmentModelFields";
+import type { MasterRow } from "@/lib/equipmentModelCascade";
+import Autocomplete from "@mui/material/Autocomplete";
 import DateField from "@/components/DateField";
 import { useEffect, useState, type ReactNode } from "react";
 import Alert from "@mui/material/Alert";
@@ -46,7 +48,7 @@ import { CustomerSitePicker } from "@/components/JobForm";
 import { tokens as t } from "@/theme/tokens";
 import QueueItemExtras from "@/components/serviceQueue/QueueItemExtras";
 import { sqApi, type QueueFormValues, type QueueItemInput } from "@/lib/serviceQueueApi";
-import { isInstallType, INSTALL_GROUP, INSTALL_SUBTYPES, installSubtypeError, installSubtypeOf, jobTypeFromMain, mainTypeOf, mainTypeOptions } from "@/lib/installType";
+import { usesStockMachines, INSTALL_GROUP, INSTALL_SUBTYPES, installSubtypeError, installSubtypeOf, jobTypeFromMain, mainTypeOf, mainTypeOptions } from "@/lib/installType";
 
 const grid = { display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: "16px 24px" } as const;
 const full = { gridColumn: "1 / -1" } as const;
@@ -92,8 +94,8 @@ function secTitle(n: number, text: string, required: boolean, suffix?: ReactNode
 
 const CUSTOMER_TYPES = [
   { value: "", label: "— ไม่ระบุ —" },
-  { value: "IN", label: "ลูกค้าใน" },
-  { value: "OUT", label: "ลูกค้านอก" },
+  { value: "IN", label: "เครื่อง ETE" },
+  { value: "OUT", label: "เครื่องลูกค้า" },
 ];
 
 export const EMPTY_QUEUE: QueueFormValues = {
@@ -163,6 +165,8 @@ export default function QueueForm({
   // MOM-12: ปุ่มเดียว "เลือกเครื่องที่ต้องการ" เปิดแผงเลือก 2 แบบ (มีในคลัง / ยังไม่มีในคลัง)
   const [pickMode, setPickMode] = useState<"stock" | "model" | null>(null);
   const picking = pickMode === "stock";
+  // FB-16 (Feedback 30/11/69): งานติดตั้ง/ส่งเครื่อง — เซลล์เลือกแค่รุ่น แล้ว Admin เป็นผู้จัดเครื่อง (SN) ให้ · Admin ยังเลือกจากคลังได้
+  const modelOnly = !admin && (!v.jobType || usesStockMachines(v.jobType));
   const [addExt, setAddExt] = useState(false);
   const [localErr, setLocalErr] = useState<string | null>(null);
   // D-05: ช่องที่ขาด (ตรวจก่อนส่ง) · หน้าตรวจทาน · วางข้อความ LINE
@@ -178,6 +182,77 @@ export default function QueueForm({
   const set = <K extends keyof QueueFormValues>(k: K, val: QueueFormValues[K]) => setV((p) => ({ ...p, [k]: val }));
   const setItem = (i: number, patch: Partial<QueueItemInput>) =>
     setV((p) => ({ ...p, items: p.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) }));
+  // FB-19 (Feedback 30/11/69): เลือกรุ่นหมวด "หัว" แล้วเลือกถังที่ใช้คู่ได้ทันที (ขายแค่หัวไม่ต้องเลือก)
+  //   ถังที่เลือก = รายการเครื่องใหม่ในคิว ผูก pairGroup เดียวกับหัว → ปิดงานแล้วระบบเชื่อมเครื่องให้ (FB-14)
+  const [modelRows, setModelRows] = useState<MasterRow[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void loadEquipmentModelRows().then((r) => alive && setModelRows(r));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const rowOfItem = (it: QueueItemInput) =>
+    modelRows.find((r) => r.id === it.modelMasterId) ?? modelRows.find((r) => r.model === it.model && (!it.machineType || r.type === it.machineType));
+  // ข้อมูลหลักจริง: "หัว" = เครื่องทำน้ำแข็งที่หมวดหมู่ไม่มีถังในตัว (เช่น น้ำแข็งก้อน) · ถัง = หมวด "ถังเก็บน้ำแข็ง" (ไม่นับรุ่น "...พร้อมถัง")
+  const isHead = (it: QueueItemInput) => {
+    const r = rowOfItem(it);
+    const cat = r?.category ?? "";
+    return /หัว/.test(cat) || ((r?.type ?? it.machineType) === "เครื่องทำน้ำแข็ง" && !!r && !/ถัง/.test(cat));
+  };
+  const binRows = modelRows.filter((r) => /ถัง/.test(r.category) && !/พร้อมถัง/.test(r.category));
+  const pairBin = (i: number, bin: MasterRow | null) =>
+    setV((p) => {
+      const head = p.items[i];
+      const group = head.pairGroup || `pg-${Date.now().toString(36)}`;
+      // ถังเดิมของคู่นี้ (ถ้ามี) ออกก่อน
+      const rest = p.items.filter((it, j) => j === i || !(it.pairGroup === group && !it.equipmentId));
+      const headAt = rest.indexOf(head);
+      const items = rest.map((it, j) => (j === headAt ? { ...it, pairGroup: bin ? group : "" } : it));
+      if (!bin) return { ...p, items };
+      const at = headAt + 1;
+      const binItem: QueueItemInput = { machineType: bin.type, model: bin.model, modelMasterId: bin.id, serial: "", note: "", pairGroup: group };
+      return { ...p, items: [...items.slice(0, at), binItem, ...items.slice(at)] };
+    });
+  // FB-17 (Feedback 30/11/69): งานที่ไม่ใช่ติดตั้ง/ส่งเครื่อง — เลือกลูกค้า/สาขาแล้วดึงเครื่องที่อยู่ที่สาขานั้นมาใส่ให้
+  //   เฉพาะตอนเปิดคิวใหม่และยังไม่ได้เลือกเครื่องจากคลังเลย · ลบเครื่องที่ไม่เกี่ยวออกได้ตามปกติ
+  const [autoPulled, setAutoPulled] = useState<{ key: string; n: number } | null>(null);
+  useEffect(() => {
+    if (editing || !v.customerId || !v.jobType || usesStockMachines(v.jobType)) return;
+    const key = `${v.customerId}|${v.siteId}|${v.jobType}`;
+    if (autoPulled?.key === key) return;
+    if (v.items.some((it) => it.equipmentId)) return;
+    let alive = true;
+    api
+      .equipmentPicker({ customerId: v.customerId, siteId: v.siteId || undefined, limit: 50 })
+      .then((r) => {
+        if (!alive) return;
+        setAutoPulled({ key, n: r.items.length });
+        if (!r.items.length) return;
+        setV((p) =>
+          p.items.some((it) => it.equipmentId)
+            ? p
+            : {
+                ...p,
+                items: [
+                  ...p.items.filter(isFilled),
+                  ...r.items.map((e) => ({
+                    machineType: e.machineType,
+                    model: e.model,
+                    serial: e.hasRealSerial ? e.serial : "",
+                    equipmentId: e.id,
+                    internalCode: e.hasRealSerial ? "" : e.internalCode,
+                    note: "",
+                  })),
+                ],
+              }
+        );
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [editing, v.customerId, v.siteId, v.jobType]); // eslint-disable-line react-hooks/exhaustive-deps
   const err = (f: string) =>
     error?.field && (error.field === f || error.field.startsWith(`${f}.`)) ? error.message : issues.find((i) => i.field === f)?.message;
   // D-05: ช่องบังคับแสดงดาวเฉพาะฟอร์มส่งคิว (การแก้ไขของ Admin คงกติกาเดิม)
@@ -447,7 +522,7 @@ export default function QueueForm({
                 id="queue-items"
                 variant={pickMode ? "outlined" : "contained"}
                 startIcon={<SearchIcon />}
-                onClick={() => setPickMode((m) => (m ? null : "stock"))}
+                onClick={() => setPickMode((m) => (m ? null : modelOnly ? "model" : "stock"))}
                 disabled={v.items.length >= 50}
                 data-testid="queue-pick-machine"
               >
@@ -461,13 +536,15 @@ export default function QueueForm({
               ) : null}
             </Stack>
             <Typography variant="body2" color="text.secondary">
-              {isInstallType(v.jobType) || !v.jobType
-                ? "งานติดตั้ง: เลือกเครื่องที่มีในคลัง หรือเลือกรุ่นที่ยังไม่มีในคลัง (ใส่ SN ทีหลังได้)"
+              {modelOnly
+                ? "งานติดตั้ง/ส่งเครื่อง: เลือกรุ่นที่ต้องการ แล้ว Admin จัดเครื่อง (SN) จากคลังให้"
+                : usesStockMachines(v.jobType) || !v.jobType
+                ? "งานติดตั้ง/ส่งเครื่อง: เลือกเครื่องที่มีในคลัง หรือเลือกรุ่นที่ยังไม่มีในคลัง (ใส่ SN ทีหลังได้)"
                 : "งานซ่อม/บริการ: เลือกเครื่องของลูกค้าหรือสาขานี้"}
               {" · เลือกเครื่องเดิมซ้ำไม่ได้ · สูงสุด 50 เครื่อง"}
               {editing ? " · รายการเดิมคงรหัสรายการไว้ ไม่สร้างเครื่องซ้ำ" : ""}
             </Typography>
-            {pickMode ? (
+            {pickMode && !modelOnly ? (
               <ToggleButtonGroup
                 exclusive
                 size="small"
@@ -483,7 +560,7 @@ export default function QueueForm({
             {pickMode === "model" ? (
               <Box sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1, display: "flex", flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
                 <Typography variant="body2" sx={{ flex: "1 1 260px" }}>
-                  เพิ่มเครื่องโดยเลือกรุ่นจากข้อมูลหลัก ระบบออกเลขชั่วคราวให้ แล้วใส่ SN จริงทีหลัง
+                  {modelOnly ? "เพิ่มเครื่องตามรุ่น — Admin จะจัดเครื่องจริง (SN) จากคลังให้หลังรับคิว" : "เพิ่มเครื่องโดยเลือกรุ่นจากข้อมูลหลัก ระบบออกเลขชั่วคราวให้ แล้วใส่ SN จริงทีหลัง"}
                 </Typography>
                 <Button variant="contained" startIcon={<AddIcon />} onClick={addModelRow} data-testid="queue-add-model-row">
                   เพิ่มเครื่องตามรุ่น
@@ -512,9 +589,9 @@ export default function QueueForm({
                 </Typography>
                 <MachinePicker
                   selectedIds={v.items.map((i) => i.equipmentId ?? "").filter(Boolean)}
-                  availableOnly={!v.jobType || isInstallType(v.jobType)}
+                  availableOnly={!v.jobType || usesStockMachines(v.jobType)}
                   // D-R2-01: งานซ่อม/บริการ = เครื่องของลูกค้า/สาขาในคิวเท่านั้น
-                  atCustomer={!v.jobType || isInstallType(v.jobType) ? undefined : v.customerId ? { customerId: v.customerId, siteId: v.siteId } : null}
+                  atCustomer={!v.jobType || usesStockMachines(v.jobType) ? undefined : v.customerId ? { customerId: v.customerId, siteId: v.siteId } : null}
                   pickLabel="เพิ่มเข้าคิว"
                   onPick={(e) =>
                     setV((p) => ({
@@ -534,6 +611,11 @@ export default function QueueForm({
                   }
                 />
               </Box>
+            ) : null}
+            {autoPulled && autoPulled.n > 0 && !editing ? (
+              <Alert severity="success" sx={{ mb: 1 }} data-testid="queue-auto-pulled">
+                ดึงเครื่องที่อยู่ที่สาขานี้มาให้ {autoPulled.n} เครื่อง — ลบเครื่องที่ไม่ต้องให้ช่างไปออกได้
+              </Alert>
             ) : null}
             {v.items.length === 0 ? (
               <Alert severity="info" data-testid="queue-no-machine">
@@ -570,6 +652,12 @@ export default function QueueForm({
                         ) : (
                           <WomsStatusChip label="ยังไม่มีในคลัง · รอ SN" tone="warning" />
                         )}
+                        {it.pairGroup ? (
+                          <WomsStatusChip
+                            label={`คู่หัว-ถังกับเครื่องที่ ${v.items.map((x, j) => (j !== i && x.pairGroup === it.pairGroup ? j + 1 : 0)).filter(Boolean).join(", ")}`}
+                            tone="primary"
+                          />
+                        ) : null}
                         {removeBtn}
                       </Box>
                       {fromStock ? (
@@ -593,6 +681,7 @@ export default function QueueForm({
                             hasCategory={false}
                             categoryFilterOnly
                             modelFirst
+                            allowNewModel
                             modelCol={{ xs: 12, sm: 6 }}
                             size="small"
                             col={{ xs: 12, sm: 3 }}
@@ -604,6 +693,30 @@ export default function QueueForm({
                             // DATA-GAP-Q1: เก็บแถว master ที่เลือก (รุ่นชื่อซ้ำต่างหมวดหมู่) · ไม่ตรงแถวเดียว = "" (ไม่เดา)
                             onChange={(next, master) => setItem(i, { machineType: next.machineType, model: next.model, modelMasterId: master?.id ?? "" })}
                           />
+                          {isHead(it) ? (
+                            <Grid size={{ xs: 12, sm: 6 }}>
+                              <Autocomplete
+                                size="small"
+                                options={binRows}
+                                getOptionLabel={(o) => `${o.model}${o.category ? ` · ${o.category}` : ""}`}
+                                isOptionEqualToValue={(a, b) => a.id === b.id}
+                                value={(() => {
+                                  const bin = it.pairGroup ? v.items.find((x, j) => j !== i && x.pairGroup === it.pairGroup) : undefined;
+                                  return bin ? binRows.find((r) => r.id === bin.modelMasterId || r.model === bin.model) ?? null : null;
+                                })()}
+                                onChange={(_, o) => pairBin(i, o)}
+                                noOptionsText="ไม่มีรุ่นหมวดถังในข้อมูลหลัก"
+                                renderInput={(params) => (
+                                  <TextField
+                                    {...params}
+                                    label="ถังที่ใช้คู่กับหัวนี้ (ไม่บังคับ)"
+                                    helperText="ขายแค่หัว ไม่ต้องเลือก · เลือกแล้วเพิ่มถังเป็นเครื่องถัดไป และระบบเชื่อมหัว-ถังให้เมื่อปิดงาน"
+                                    inputProps={{ ...params.inputProps, "data-testid": `queue-item-${i}-bin` }}
+                                  />
+                                )}
+                              />
+                            </Grid>
+                          ) : null}
                           <Grid size={{ xs: 12, sm: 4 }}>
                             <TextField fullWidth size="small" label="SN (ไม่บังคับ)" value={it.serial} onChange={(e) => setItem(i, { serial: e.target.value })} error={!!err(`items.${i}`)} helperText={err(`items.${i}`) ?? "ไม่มี SN ระบบออกเลขชั่วคราวให้"} />
                           </Grid>
@@ -789,7 +902,7 @@ function QueueReviewDialog({
             <Table size="small">
               <TableBody>
                 {row("ประเภทงาน", [typeLabel(v.jobType), v.jobSubType].filter(Boolean).join(" · "))}
-                {row("ประเภทลูกค้า", v.customerType === "IN" ? "ลูกค้าใน" : v.customerType === "OUT" ? "ลูกค้านอก" : "")}
+                {row("ประเภทลูกค้า", v.customerType === "IN" ? "เครื่อง ETE" : v.customerType === "OUT" ? "เครื่องลูกค้า" : "")}
                 {row("ลูกค้า / สาขา (ฐานข้อมูล)", placeLabel || (v.siteId || v.customerId ? "เลือกไว้แล้ว" : "ไม่ได้เลือก"))}
                 {row("ชื่อร้าน / บริษัท", v.jobName)}
                 {row("ผู้ติดต่อ", v.contactName)}

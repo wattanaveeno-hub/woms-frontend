@@ -24,6 +24,7 @@ export function toUserText(s: string | null | undefined): string {
 const BILL_STATUS_TH: Record<string, string> = {
   APPROVED: "อนุมัติแล้ว",
   PRINTED: "พิมพ์แล้ว",
+  PAYMENT_APPROVAL: "รออนุมัติจ่าย",
   PAYMENT_PENDING: "รอจ่าย",
   PAID: "จ่ายแล้ว",
 };

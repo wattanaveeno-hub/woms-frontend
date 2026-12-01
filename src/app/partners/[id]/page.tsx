@@ -168,7 +168,7 @@ export default function PartnerDetailPage() {
             {` · ${kindLabel}`}
             {p.billingName ? ` · เปิดบิลในชื่อ ${p.billingName}` : ""}
             {p.taxId ? ` · เลขผู้เสียภาษี ${p.taxId}${p.taxBranch ? ` (${p.taxBranch})` : ""}` : ""}
-            {p.customerType ? ` · ลูกค้า${p.customerType === "IN" ? "ใน" : "นอก"}` : ""}
+            {p.customerType ? ` · ${p.customerType === "IN" ? "เครื่อง ETE" : "เครื่องลูกค้า"}` : ""}
             {" · แก้ล่าสุด "}
             <span className="mono">{bangkokDateTime(p.updatedAt)}</span>
           </>

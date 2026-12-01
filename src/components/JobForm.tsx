@@ -775,8 +775,8 @@ export default function JobForm({
               {lab(fid("customerType"), "ประเภทลูกค้า")}
               <TextField select disabled={readOnly} {...fe("customerType")} value={v.customerType ?? ""} onChange={(e) => set("customerType", e.target.value as JobFormValues["customerType"])} SelectProps={{ displayEmpty: true }}>
                 <MenuItem value="">— ไม่ระบุ —</MenuItem>
-                <MenuItem value="IN">ลูกค้าใน</MenuItem>
-                <MenuItem value="OUT">ลูกค้านอก</MenuItem>
+                <MenuItem value="IN">เครื่อง ETE</MenuItem>
+                <MenuItem value="OUT">เครื่องลูกค้า</MenuItem>
               </TextField>
             </Box>
           </Box>

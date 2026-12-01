@@ -68,6 +68,8 @@ function ServiceQueueListInner() {
   const [date, setDate] = useState(params.get("date") ?? "");
   const [q, setQ] = useState(params.get("q") ?? "");
   const [mine, setMine] = useState(params.get("mine") ?? "");
+  // FB-27: ?dup=1 = เฉพาะคิวที่อาจซ้ำ (ลิงก์จากแดชบอร์ด)
+  const [dupOnly, setDupOnly] = useState(params.get("dup") === "1");
   // Redesign: Admin/เซลล์ เริ่มที่บอร์ดตามขั้น · ช่างเริ่มที่รายการ (เห็นเฉพาะคิวของตัวเอง)
   const [view, setView] = useState<"board" | "table">((params.get("view") as "board" | "table") || (isTech ? "table" : "board"));
 
@@ -86,9 +88,10 @@ function ServiceQueueListInner() {
     if (date) s.set("date", date);
     if (q) s.set("q", q);
     if (mine) s.set("mine", mine);
+    if (dupOnly) s.set("dup", "1");
     if (view !== (isTech ? "table" : "board")) s.set("view", view);
     router.replace(`/service-queue${s.toString() ? `?${s}` : ""}`, { scroll: false });
-  }, [status, mode, techId, date, q, mine, view, isTech, router]);
+  }, [status, mode, techId, date, q, mine, dupOnly, view, isTech, router]);
 
   // MOM-34: silent = รีเฟรชอัตโนมัติ (ไม่แสดงตัวโหลดทับหน้าจอ · ไม่ล้างข้อความผิดพลาดก่อนได้ผล)
   const load = useCallback((silent?: boolean) => {
@@ -98,12 +101,12 @@ function ServiceQueueListInner() {
     }
     Promise.all([sqApi.list({ status, mode, techId, date, q: q.trim(), mine }), sqApi.summary()])
       .then(([l, s]) => {
-        setRows(l.items);
+        setRows(dupOnly ? l.items.filter((r) => ((r as any).possibleDuplicates ?? []).length > 0) : l.items);
         setSummary(s);
       })
       .catch((e) => setError(e instanceof ApiError ? e.message : "โหลดคิวไม่สำเร็จ"))
       .finally(() => setLoading(false));
-  }, [status, mode, techId, date, q, mine]);
+  }, [status, mode, techId, date, q, mine, dupOnly]);
 
   useEffect(() => {
     const t = setTimeout(() => load(), 250);
@@ -208,6 +211,12 @@ function ServiceQueueListInner() {
               >
                 ร่างของฉัน
               </Button>
+              {/* FB-27: คิวที่อาจซ้ำ */}
+              {(summary?.duplicates ?? 0) > 0 || dupOnly ? (
+                <Button variant={dupOnly ? "contained" : "outlined"} color="warning" onClick={() => setDupOnly((x) => !x)} data-testid="queue-dup-filter">
+                  คิวที่อาจซ้ำ {summary?.duplicates ?? 0}
+                </Button>
+              ) : null}
               <Button component={Link} href="/service-queue/new" variant="contained" startIcon={<AddIcon />}>
                 เปิดคิว
               </Button>

@@ -24,8 +24,9 @@ test("PM Package / เช่า ต้องครบตามแบบที่
   assert.deepEqual(lineFieldIssues("PM", { pmMode: "PACKAGE", pmRounds: 2, pmEveryMonths: 6 }), []);
   assert.deepEqual(
     lineFieldIssues("INSTALL_RENT", { pmMode: "RENTAL", pmEveryMonths: 3 }).map((i) => i.field),
-    ["pmYears"]
+    ["pmMonths"] // FB-29: ระยะสัญญาเช่ากรอกเป็นเดือน
   );
+  assert.deepEqual(lineFieldIssues("INSTALL_RENT", { pmMode: "RENTAL", pmMonths: 18, pmEveryMonths: 3 }), []);
   assert.deepEqual(lineFieldIssues("INSTALL_RENT", { pmMode: "RENTAL", pmYears: 3, pmEveryMonths: 3 }), []);
   assert.deepEqual(lineFieldIssues("CM", { pmMode: "", pmRounds: 5 }), []);
 });

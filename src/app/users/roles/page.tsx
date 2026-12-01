@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { bangkokDateTime } from "@/lib/date";
 
 // Dynamic RBAC (CF v1.1 · PO 3 พ.ย. 69) — หน้าบทบาทและสิทธิ์
 //   ดู Role ของระบบ + Custom Role และ Permission Catalog แยกกลุ่ม
@@ -45,7 +46,7 @@ function baseDiff(r: RoleItem): { grant: Set<string>; deny: Set<string>; total: 
 }
 const fmtDate = (iso: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("th-TH", { day: "numeric", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return Number.isNaN(d.getTime()) ? iso : bangkokDateTime(d); // FB-10
 };
 
 export default function RolesPage() {
