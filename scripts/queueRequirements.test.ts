@@ -70,3 +70,10 @@ test("QA 3/12/69: ผลแผนที่ที่ไม่ตรงฐาน�
   const g = { lat: 13.75, lng: 100.34, street: "ถนนเลียบคลองทวีวัฒนา", subdistrict: "ทวีวัฒนา", district: "ท่าตลาด", province: "นครปฐม", postcode: "", matched: false };
   assert.deepEqual(addressFromMap(prev as any, g, true), { lat: "13.75", lng: "100.34", address: "ถนนเลียบคลองทวีวัฒนา" });
 });
+
+test("QA 3/12/69: ลิงก์สถานที่ Google ใช้พิกัดสถานที่ (!3d!4d) ไม่ใช่จุดกึ่งกลางจอ (@)", async () => {
+  const { parseLatLng } = await import("../src/lib/equipmentRules.ts");
+  assert.deepEqual(parseLatLng("https://www.google.com/maps/place/x/@13.7253,100.3591,15z/data=!3m1!4b1!4m6!3m5!8m2!3d13.7308125!4d100.3670625"), { lat: 13.7308125, lng: 100.3670625 });
+  assert.deepEqual(parseLatLng("https://www.google.com/maps/@13.7,100.5,15z"), { lat: 13.7, lng: 100.5 });
+  assert.deepEqual(parseLatLng("13.7308125, 100.3670625"), { lat: 13.7308125, lng: 100.3670625 });
+});

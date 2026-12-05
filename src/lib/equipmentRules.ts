@@ -29,11 +29,13 @@ export interface PastedEquipment {
 
 /** ดึงพิกัดจากลิงก์ Google Maps / "lat,lng" · ไม่มีพิกัดในลิงก์คืน null (ลิงก์ย่อ maps.app.goo.gl ไม่มีพิกัด) */
 export function parseLatLng(s: string): { lat: number; lng: number } | null {
+  // QA 3/12/69 (หมุดไม่ตรง): "!3d…!4d…" = พิกัดสถานที่จริง · "@lat,lng" = จุดกึ่งกลางจอแผนที่ตอนแชร์ (เยื้องจากสถานที่)
+  //   อ่านพิกัดสถานที่และ q= ก่อน แล้วค่อย @ (ตรงกับ latLngFromMapLink ฝั่ง backend)
   const patterns = [
-    /@(-?\d+\.\d+),(-?\d+\.\d+)/,
-    /[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/,
     /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+    /[?&](?:q|query|ll)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/,
     /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/,
+    /@(-?\d+\.\d+),(-?\d+\.\d+)/,
   ];
   for (const re of patterns) {
     const m = (s ?? "").match(re);
