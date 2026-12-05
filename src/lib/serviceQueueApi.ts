@@ -44,6 +44,9 @@ export interface SqItem {
   identLabel?: string;
   /** DATA-GAP-Q1: แถว Equipment Model Master ที่ผู้ใช้เลือก (เครื่องที่ยังไม่มีในคลัง · คิวเดิมไม่มี) */
   modelMasterId?: string;
+  /** QA 3/12/69: สภาพที่ต้องการ · รายการความต้องการเดียวกัน */
+  condition?: "" | "NEW" | "USED" | "DEMO";
+  requestGroup?: string;
 }
 
 export interface ServiceQueue {
@@ -176,6 +179,10 @@ export interface QueueItemInput {
   pmMonths?: number;
   /** FB-14/19 หัว-ถังที่ขายคู่กัน (ค่าเดียวกัน = คู่กัน) */
   pairGroup?: string;
+  /** QA 3/12/69: สภาพเครื่องที่ต้องการ ("" = ไม่ระบุ) · เฉพาะรายการที่ยังไม่ได้เลือกเครื่องจากคลัง */
+  condition?: "" | "NEW" | "USED" | "DEMO";
+  /** QA 3/12/69: รายการความต้องการเดียวกัน (จำนวน N = N รายการที่ค่านี้เดียวกัน) */
+  requestGroup?: string;
 }
 
 export interface QueueFormValues {

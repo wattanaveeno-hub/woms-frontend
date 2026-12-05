@@ -35,8 +35,12 @@ export default function PartnersPage() {
   const { has } = useAuth();
   const [items, setItems] = useState<Partner[]>([]);
   // QA BUG-009 — ตัวกรองสะท้อนลง URL
-  const [f, setF] = useUrlFilters({ type: "", q: "" });
-  const type = f.type as PartnerType | "";
+  const [f, setF] = useUrlFilters({ type: "", q: "", view: "" });
+  // QA 3/12/69: เมนู ข้อมูลพื้นฐาน › ผู้จัดจำหน่าย (?view=supplier) = ผู้จัดจำหน่ายอย่างเดียว ไม่มีประเภทอื่นปน
+  //   ไม่มีปุ่มเลือกประเภท · เพิ่มใหม่ได้ประเภทผู้จัดจำหน่ายเสมอ
+  const supplierView = f.view === "supplier";
+  const type = (supplierView ? "SUPPLIER" : f.type) as PartnerType | "";
+  const fromKey = supplierView ? "suppliers" : "partners";
   const q = f.q;
   const setType = (v: PartnerType | "") => setF({ type: v });
   const setQ = (v: string) => setF({ q: v });
@@ -52,37 +56,39 @@ export default function PartnersPage() {
     try {
       const res = await api.listPartners({ type: type || undefined, q: q || undefined });
       if (seq !== seqRef.current) return;
-      setItems(res.items);
+      // ผู้จัดจำหน่าย: แสดงเฉพาะประเภทผู้จัดจำหน่ายจริง (ไม่รวม "ลูกค้า/ผู้จัดจำหน่าย")
+      setItems(supplierView ? res.items.filter((p) => p.type === "SUPPLIER") : res.items);
     } catch (e) {
       if (seq !== seqRef.current) return;
       setError(e instanceof ApiError ? e.message : "โหลดข้อมูลไม่สำเร็จ");
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
-  }, [type, q]);
+  }, [type, q, supplierView]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const columns: WomsColumn<Partner>[] = [
+  const columns: WomsColumn<Partner>[] = ([
     { key: "code", label: "รหัสลูกค้า", sortValue: (p) => p.customerCode || "", render: (p) => <span className="mono">{p.customerCode || "—"}</span> },
-    { key: "name", label: "ชื่อ", sortValue: (p) => p.name, render: (p) => <Link href={`/partners/${p.id}?from=partners`} onClick={(e) => e.stopPropagation()}>{p.name}</Link> },
+    { key: "name", label: "ชื่อ", sortValue: (p) => p.name, render: (p) => <Link href={`/partners/${p.id}?from=${fromKey}`} onClick={(e) => e.stopPropagation()}>{p.name}</Link> },
     { key: "type", label: "ประเภท", sortValue: (p) => p.type, render: (p) => <Chip size="small" variant="outlined" label={partnerTypeLabel[p.type]} /> },
     { key: "contact", label: "ผู้ติดต่อ", render: (p) => p.contactPerson || "—" },
     { key: "phone", label: "เบอร์โทร", render: (p) => <span className="mono">{p.phone || "—"}</span> },
     { key: "email", label: "อีเมล", hideBelowLg: true, render: (p) => p.email || "—" },
-  ];
+  ] as WomsColumn<Partner>[]).filter((c) => !supplierView || (c.key !== "code" && c.key !== "type"));
 
   return (
     <>
       <WomsPageHeader
-        title="คู่ค้า"
+        back={supplierView ? { href: "/master", label: "ข้อมูลพื้นฐาน" } : undefined}
+        title={supplierView ? "ผู้จัดจำหน่าย" : "คู่ค้า"}
         subtitle={loading ? "กำลังโหลด…" : `${items.length} ราย`}
         actions={
           <>
           <BulkImport<PartnerFormValues>
-              label="คู่ค้า"
+              label={supplierView ? "ผู้จัดจำหน่าย" : "คู่ค้า"}
               templateName="partner-template.xlsx"
               perm="partners:create"
               headers={["ชื่อ", "ประเภท", "โทร", "อีเมล", "ที่อยู่", "เลขผู้เสียภาษี", "ผู้ติดต่อ", "หมายเหตุ"]}
@@ -93,7 +99,8 @@ export default function PartnersPage() {
                 const tmap: Record<string, PartnerType> = { "ลูกค้า": "CUSTOMER", "ผู้ขาย": "SUPPLIER", "ผู้จัดจำหน่าย": "SUPPLIER", "ทั้งคู่": "BOTH" };
                 const codes = ["CUSTOMER", "SUPPLIER", "BOTH"];
                 let type: PartnerType = "CUSTOMER";
-                if (codes.includes(traw)) type = traw as PartnerType;
+                if (supplierView) type = "SUPPLIER";
+                else if (codes.includes(traw)) type = traw as PartnerType;
                 else if (tmap[traw]) type = tmap[traw];
                 else return { ok: false, error: "ประเภทไม่ถูกต้อง: " + traw };
                 return { ok: true, value: {
@@ -106,8 +113,8 @@ export default function PartnersPage() {
               onDone={load}
             />
             {has("partners:create") ? (
-              <Button component={Link} href="/partners/new?from=partners" variant="contained" startIcon={<AddIcon />}>
-                เพิ่มคู่ค้า
+              <Button component={Link} href={`/partners/new?from=${fromKey}`} variant="contained" startIcon={<AddIcon />}>
+                {supplierView ? "เพิ่มผู้จัดจำหน่าย" : "เพิ่มคู่ค้า"}
               </Button>
             ) : null}
           </>
@@ -115,6 +122,7 @@ export default function PartnersPage() {
       />
 
       {/* Phase 7 (PROPOSED DESIGN "Partners"): มุมมองตามประเภทแบบปุ่ม — ใช้ตัวกรองประเภทเดิม (สะท้อนลง URL) */}
+      {supplierView ? null : (
       <Box sx={{ mb: 1.5 }} data-testid="partner-type-pills">
         <WomsViewPills<PartnerType | "">
           ariaLabel="ประเภทคู่ค้า"
@@ -123,16 +131,19 @@ export default function PartnersPage() {
           options={[{ value: "", label: "ทั้งหมด" }, ...TYPES.map((t) => ({ value: t, label: partnerTypeLabel[t] }))]}
         />
       </Box>
+      )}
       <WomsFilterPanel
         search={<WomsSearchBar value={q} onChange={setQ} placeholder="ชื่อ / เบอร์ / อีเมล / ผู้ติดต่อ / เลขภาษี" />}
-        activeCount={type ? 1 : 0}
+        activeCount={supplierView ? 0 : type ? 1 : 0}
         onClear={() => setType("")}
       >
-        <WomsSelectFilter label="ประเภท" value={type} onChange={(v) => setType(v as PartnerType | "")} options={TYPES.map((t) => ({ value: t, label: partnerTypeLabel[t] }))} />
+        {supplierView ? null : (
+          <WomsSelectFilter label="ประเภท" value={type} onChange={(v) => setType(v as PartnerType | "")} options={TYPES.map((t) => ({ value: t, label: partnerTypeLabel[t] }))} />
+        )}
       </WomsFilterPanel>
 
       <WomsDataTable
-        caption="รายการคู่ค้า"
+        caption={supplierView ? "รายการผู้จัดจำหน่าย" : "รายการคู่ค้า"}
         rows={items}
         columns={columns}
         rowKey={(p) => p.id}
@@ -140,18 +151,18 @@ export default function PartnersPage() {
         error={error}
         onRetry={load}
         pageSize={10}
-        onRowClick={(p) => router.push(`/partners/${p.id}?from=partners`)}
-        emptyTitle="ยังไม่มีคู่ค้าที่ตรงเงื่อนไข"
+        onRowClick={(p) => router.push(`/partners/${p.id}?from=${fromKey}`)}
+        emptyTitle={supplierView ? "ยังไม่มีผู้จัดจำหน่าย" : "ยังไม่มีคู่ค้าที่ตรงเงื่อนไข"}
         emptyAction={
           has("partners:create") ? (
-            <Button component={Link} href="/partners/new?from=partners" variant="outlined" startIcon={<AddIcon />}>
+            <Button component={Link} href={`/partners/new?from=${fromKey}`} variant="outlined" startIcon={<AddIcon />}>
               เพิ่มรายแรก
             </Button>
           ) : undefined
         }
         renderCard={(p) => (
           <Card>
-            <CardActionArea component={Link} href={`/partners/${p.id}?from=partners`}>
+            <CardActionArea component={Link} href={`/partners/${p.id}?from=${fromKey}`}>
               <CardContent>
                 <Stack direction="row" justifyContent="space-between" spacing={1}>
                   <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{p.name}</Typography>

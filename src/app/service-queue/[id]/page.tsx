@@ -926,7 +926,13 @@ function ServiceQueueDetailInner() {
                       <TableCell>{i + 1}</TableCell>
                       <TableCell>{it.machineType || "—"}</TableCell>
                       <TableCell>
-                        {it.model || "—"}
+                        {it.model || (it.machineType && !it.equipmentId ? <WomsStatusChip label="รอยืนยันรุ่น" tone="warning" /> : "—")}
+                        {/* QA 3/12/69: สภาพเครื่องที่เซลล์ต้องการ */}
+                        {!it.equipmentId && it.condition ? (
+                          <Typography component="span" variant="caption" sx={{ ml: 1 }} data-testid="machine-condition">
+                            ต้องการ{it.condition === "NEW" ? "เครื่องใหม่" : ` ${it.condition}`}
+                          </Typography>
+                        ) : null}
                         {/* D-19: ช่างเห็นลำดับ + ท้าย SN เพื่อแยกเครื่องรุ่นเดียวกัน */}
                         {it.identLabel ? <Typography component="span" variant="caption" className="code" sx={{ ml: 1 }} data-testid="machine-ident">{it.identLabel}</Typography> : null}
                       </TableCell>

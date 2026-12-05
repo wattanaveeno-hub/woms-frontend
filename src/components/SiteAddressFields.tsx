@@ -170,7 +170,7 @@ export default function SiteAddressFields({
           {geo.matched
             ? `เติมจากแผนที่แล้ว: ${thaiAddressLabel(geo)} — ตรวจแล้วแก้ได้`
             : geo.lat !== null
-              ? `ได้พิกัด ${geo.lat}, ${geo.lng}${geo.subdistrict || geo.district ? ` · ${[geo.subdistrict, geo.district, geo.province].filter(Boolean).join(" ")}` : ""}`
+              ? `ได้พิกัด ${geo.lat}, ${geo.lng} — ยังไม่ได้เติมตำบล/อำเภอ${geo.subdistrict || geo.district ? ` (แผนที่ให้ชื่อ “${[geo.subdistrict, geo.district, geo.province].filter(Boolean).join(" ")}” ซึ่งไม่ตรงฐานข้อมูล)` : ""} · ค้นจากชื่อตำบลหรือรหัสไปรษณีย์ด้านล่าง`
               : ""}
           {geo.warnings.length ? <Box sx={{ mt: 0.5 }}>{geo.warnings.join(" · ")}</Box> : null}
         </Alert>

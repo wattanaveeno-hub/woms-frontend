@@ -52,6 +52,8 @@ export interface PartnerFormProps {
   readOnly?: boolean;
   /** id ลูกค้าที่กำลังแก้ — ใช้ตรวจรหัสซ้ำโดยไม่นับตัวเอง */
   partnerId?: string;
+  /** QA 3/12/69: ฟอร์มผู้จัดจำหน่าย — ประเภทล็อกเป็นผู้จัดจำหน่าย ซ่อนช่องเฉพาะลูกค้า (รหัสลูกค้า บริษัท/บุคคล ชื่อเปิดบิล) */
+  supplierOnly?: boolean;
 }
 
 export default function PartnerForm({
@@ -63,11 +65,13 @@ export default function PartnerForm({
   extraActions,
   readOnly,
   partnerId,
+  supplierOnly = false,
 }: PartnerFormProps) {
   const [codeStatus, setCodeStatus] = useState<CustomerCodeStatus>("idle");
   const [v, setV] = useState<PartnerFormValues>({
     ...EMPTY,
     ...initial,
+    ...(supplierOnly ? { type: "SUPPLIER" as PartnerType } : {}),
     // ข้อมูลเดิมไม่มีสองฟิลด์นี้ — ให้เป็นค่าว่างแทน undefined
     customerCode: initial?.customerCode ?? "",
     customerKind: initial?.customerKind ?? "",
@@ -90,7 +94,7 @@ export default function PartnerForm({
   const submit = () => {
     err.clear();
     if (!v.name.trim()) {
-      err.setIssue("name", "ต้องระบุชื่อคู่ค้า");
+      err.setIssue("name", supplierOnly ? "ต้องระบุชื่อผู้จัดจำหน่าย" : "ต้องระบุชื่อคู่ค้า");
       document.getElementById(err.fid("name"))?.focus();
       return;
     }
@@ -113,7 +117,11 @@ export default function PartnerForm({
       document.getElementById(err.fid("customerCode"))?.focus();
       return;
     }
-    onSubmit({ ...v, name: v.name.trim(), customerCode: (v.customerCode ?? "").trim() });
+    onSubmit(
+      supplierOnly
+        ? { ...v, type: "SUPPLIER", name: v.name.trim(), customerCode: (v.customerCode ?? "").trim() }
+        : { ...v, name: v.name.trim(), customerCode: (v.customerCode ?? "").trim() }
+    );
   };
 
   const half = { xs: 12, sm: 6 } as const;
@@ -130,11 +138,12 @@ export default function PartnerForm({
             required
             disabled={readOnly}
             {...err.mui("name", "ชื่อที่ใช้ค้นหาและแสดงในใบงาน/สัญญา")}
-            label="ชื่อคู่ค้า"
+            label={supplierOnly ? "ชื่อผู้จัดจำหน่าย" : "ชื่อคู่ค้า"}
             value={v.name}
             onChange={(e) => set("name", e.target.value)}
           />
         </Grid>
+        {supplierOnly ? null : (<>
         <Grid size={half}>
           <TextField
             select
@@ -182,6 +191,7 @@ export default function PartnerForm({
             ))}
           </TextField>
         </Grid>
+        </>)}
         <Grid size={half}>
           <TextField disabled={readOnly} {...err.mui("contactPerson")} label="ผู้ติดต่อ" value={v.contactPerson} onChange={(e) => set("contactPerson", e.target.value)} />
         </Grid>
@@ -210,6 +220,7 @@ export default function PartnerForm({
             onChange={(e) => set("taxId", e.target.value)}
           />
         </Grid>
+        {supplierOnly ? null : (
         <Grid size={half}>
           {/* MOM-08 — ชื่อที่ใช้ออกบิล/ใบเสนอราคา เมื่อไม่ตรงกับชื่อลูกค้า */}
           <TextField
@@ -220,6 +231,7 @@ export default function PartnerForm({
             onChange={(e) => set("billingName", e.target.value)}
           />
         </Grid>
+        )}
         <Grid size={12}>
           <TextField disabled={readOnly} {...err.mui("address")} label="ที่อยู่" multiline minRows={2} value={v.address} onChange={(e) => set("address", e.target.value)} />
         </Grid>

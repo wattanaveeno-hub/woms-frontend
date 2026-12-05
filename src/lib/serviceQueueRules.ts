@@ -482,6 +482,9 @@ export function queueToFormValues(
       pmYears: i.pmYears ?? 0,
       pmMonths: i.pmMonths ?? 0,
       ...(i.pairGroup ? { pairGroup: i.pairGroup } : {}),
+      // QA 3/12/69: ความต้องการเครื่อง (สภาพ · รายการเดียวกันตามจำนวน)
+      ...(i.condition ? { condition: i.condition } : {}),
+      ...(i.requestGroup ? { requestGroup: i.requestGroup } : {}),
     })) as QueueItemInput[],
   };
 }

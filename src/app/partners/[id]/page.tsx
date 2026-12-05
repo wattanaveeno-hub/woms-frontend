@@ -235,6 +235,8 @@ export default function PartnerDetailPage() {
                 key={`${p.updatedAt}-${editing}`}
                 initial={p}
                 partnerId={p.id}
+                // QA 3/12/69: ผู้จัดจำหน่ายที่เปิดจากเมนูผู้จัดจำหน่าย — แก้ได้เฉพาะข้อมูลผู้จัดจำหน่าย ไม่เปลี่ยนประเภท
+                supplierOnly={from === "suppliers" && p.type === "SUPPLIER"}
                 submitLabel="บันทึกการแก้ไข"
                 busy={busy}
                 fieldError={fieldError}

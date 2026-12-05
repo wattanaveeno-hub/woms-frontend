@@ -44,13 +44,14 @@ import { useAuth } from "@/lib/AuthContext";
  */
 type TabKey = "todo" | "today" | "late" | "review" | "allocate" | "hold" | "closed" | "cancelled" | "all";
 const TABS: { key: TabKey; label: string; set: { status: string; dateScope: string; stage: string } }[] = [
+  // FB-15: ใบงานติดตั้ง/ส่งเครื่องที่ยังไม่ได้จัดเครื่องจริง (เครื่องยังเป็นเลขชั่วคราว)
+  // QA 3/12/69: ย้ายมาไว้หน้าสุด (มีแจ้งเตือน "ใบงานรอจัดเครื่อง" ถึง Admin ด้วย)
+  { key: "allocate", label: "รอจัดเครื่อง", set: { status: "OPEN", dateScope: "", stage: "ALLOCATE" } },
   { key: "todo", label: "ต้องทำ", set: { status: "OPEN", dateScope: "", stage: "" } },
   { key: "today", label: "วันนี้", set: { status: "OPEN", dateScope: "TODAY", stage: "" } },
   { key: "late", label: "เลยนัด", set: { status: "OPEN", dateScope: "OVERDUE", stage: "" } },
   // FB-24: รอตรวจปิด = ส่งงานรอตรวจ (ใบงานเปิด) + ช่างปิดงานแล้วรอ Admin ตรวจ (ใบงานปิด)
   { key: "review", label: "รอตรวจปิด", set: { status: "ALL", dateScope: "", stage: "REVIEW" } },
-  // FB-15: ใบงานติดตั้ง/ส่งเครื่องที่ยังไม่ได้จัดเครื่องจริง (เครื่องยังเป็นเลขชั่วคราว)
-  { key: "allocate", label: "รอจัดเครื่อง", set: { status: "OPEN", dateScope: "", stage: "ALLOCATE" } },
   { key: "hold", label: "พักงาน", set: { status: "HOLD", dateScope: "", stage: "" } },
   { key: "closed", label: "ปิดแล้ว", set: { status: "CLOSED", dateScope: "", stage: "" } },
   { key: "cancelled", label: "ยกเลิก", set: { status: "CANCELLED", dateScope: "", stage: "" } },

@@ -2,14 +2,16 @@
 // เดิมกลับ "/partners (รายการคู่ค้า)" เสมอ แม้เข้ามาจาก "ฐานข้อมูลลูกค้า"
 // from: ค่าจาก ?from= ในลิงก์ ("customers" | "partners") · ไม่มี → ดูจากประเภท (ผู้จัดจำหน่าย → คู่ค้า, อื่น ๆ → ลูกค้า)
 
-export type PartnerBackFrom = "customers" | "partners" | "";
+export type PartnerBackFrom = "customers" | "partners" | "suppliers" | "";
 
 export function partnerBackFrom(search: string): PartnerBackFrom {
   const v = new URLSearchParams(search ?? "").get("from");
-  return v === "customers" || v === "partners" ? v : "";
+  return v === "customers" || v === "partners" || v === "suppliers" ? v : "";
 }
 
 export function partnerBack(type: string | undefined, from: PartnerBackFrom): { href: string; label: string } {
+  // QA 3/12/69: เข้ามาจาก ข้อมูลพื้นฐาน › ผู้จัดจำหน่าย → กลับรายการผู้จัดจำหน่าย
+  if (from === "suppliers") return { href: "/partners?view=supplier", label: "ผู้จัดจำหน่าย" };
   const toCustomers = from === "customers" || (from === "" && !!type && type !== "SUPPLIER");
   return toCustomers ? { href: "/customers", label: "ลูกค้า" } : { href: "/partners", label: "รายการคู่ค้า" };
 }

@@ -271,6 +271,9 @@ export interface Equipment {
   installDate: string;
   lat: number;
   lng: number;
+  /** QA 3/12/69: พิกัดสาขาที่ติดตั้ง (รายการเครื่อง) — หน้าแผนที่ใช้แทนเมื่อเครื่องไม่มีพิกัดของตัวเอง */
+  siteLat?: number;
+  siteLng?: number;
   warranties: WarrantyView[];
   supplierWarrantyStart: string;
   supplierWarrantyMonths: number;
@@ -1823,7 +1826,9 @@ export type NotificationKind =
   // OD-R9-02 (AC25): ช่างรอบ PM ไม่ใช่ผู้ดูแลเครื่อง
   | "PM_CARETAKER_MISMATCH"
   // FIN-1b (ปิดไว้): Package เปิดสิทธิ์แล้วแต่ยอดเงินยืนยันไม่ครบหลังยกเลิกรายการรับเงิน
-  | "FIN_PACKAGE_EXCEPTION";
+  | "FIN_PACKAGE_EXCEPTION"
+  // QA 3/12/69: ใบงานติดตั้ง/ส่งเครื่องรอจัดเครื่อง (ถึง Admin คิว)
+  | "JOB_NEEDS_ALLOCATION";
 
 export type NotificationSeverity = "INFO" | "WARNING" | "URGENT";
 

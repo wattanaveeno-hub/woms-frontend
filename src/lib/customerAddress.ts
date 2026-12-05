@@ -32,7 +32,7 @@ export interface AddressFields {
  */
 export function addressFromMap(
   prev: AddressFields,
-  g: { lat: number | null; lng: number | null; street: string; subdistrict: string; district: string; province: string; postcode: string },
+  g: { lat: number | null; lng: number | null; street: string; subdistrict: string; district: string; province: string; postcode: string; matched?: boolean },
   overwrite: boolean
 ): Partial<AddressFields> {
   const out: Partial<AddressFields> = {};
@@ -44,10 +44,14 @@ export function addressFromMap(
     put("lat", String(g.lat));
     put("lng", String(g.lng));
   }
-  put("subdistrict", g.subdistrict);
-  put("district", g.district);
-  put("province", g.province);
-  put("postcode", g.postcode);
+  // QA 3/12/69: ตำบล/อำเภอ/จังหวัดจากแผนที่ที่ไม่ตรงฐานข้อมูลที่อยู่ (matched: false) อาจผิดพื้นที่ — ไม่เติมให้ (ไม่เดา)
+  //   ผู้ใช้ค้นจากชื่อตำบลหรือรหัสไปรษณีย์เอง · ไม่ส่ง matched (ผู้เรียกเดิม) = เติมตามเดิม
+  if (g.matched !== false) {
+    put("subdistrict", g.subdistrict);
+    put("district", g.district);
+    put("province", g.province);
+    put("postcode", g.postcode);
+  }
   if (g.street && !String(prev.address ?? "").trim()) out.address = g.street;
   return out;
 }

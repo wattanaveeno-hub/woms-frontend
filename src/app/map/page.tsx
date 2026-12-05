@@ -124,7 +124,19 @@ export default function MapPage() {
     api.getOptions().then(setOptions).catch(() => setOptions(null));
   }, [load]);
 
-  const withCoords = items.filter((e) => e.lat && e.lng);
+  // QA 3/12/69 (MAP filter ไม่ออก): เครื่องที่ติดตั้งแล้วส่วนใหญ่ไม่มีพิกัดของตัวเอง แต่สาขาลูกค้ามีพิกัด
+  //   → ใช้พิกัดสาขาที่ติดตั้ง (siteLat/siteLng จาก API) หรือสาขาเดียวของลูกค้า (เครื่องที่ยังไม่ผูกสาขา) แทน
+  //   เดิมเครื่องเหล่านี้ไม่ขึ้นแผนที่เลย ตัวกรองสถานะจึงได้ 0 ทั้งที่ลูกค้ามีเครื่องตามสถานะนั้น
+  const placed = items.map((e): Equipment & { coordsFromSite?: boolean } => {
+    if (e.lat && e.lng) return e;
+    if (e.siteLat && e.siteLng) return { ...e, lat: e.siteLat, lng: e.siteLng, coordsFromSite: true };
+    if (e.customerId && !e.siteId) {
+      const cs = sites.filter((x) => x.partnerId === e.customerId);
+      if (cs.length === 1) return { ...e, lat: cs[0].lat, lng: cs[0].lng, coordsFromSite: true };
+    }
+    return e;
+  });
+  const withCoords = placed.filter((e) => e.lat && e.lng);
   const term = q.trim().toLowerCase();
   const shown = withCoords.filter((e) => {
     // ---- ตัวกรองชุดข้อมูล (ใช้ร่วมกันทุกมุมมอง) ----
@@ -226,6 +238,7 @@ export default function MapPage() {
           ${e.needsSerial ? "<b>ยังไม่มี Serial จริง</b><br/>" : ""}
           ${e.customerName ? "ผู้ถือครอง: " + esc(e.customerName) + "<br/>" : ""}
           ${e.location ? "สถานที่: " + esc(e.location) + "<br/>" : ""}
+          ${(e as any).coordsFromSite ? "<i>ตำแหน่งตามพิกัดสาขาที่ติดตั้ง</i><br/>" : ""}
           <a href="/equipment/${e.id}">เปิดรายละเอียด →</a>
         </div>`
       );

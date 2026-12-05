@@ -19,22 +19,28 @@ export default function QueueItemExtras({
   jobType,
   onChange,
   error,
+  fromStock = false,
 }: {
   item: QueueItemInput;
   index: number;
   jobType: string;
   onChange: (patch: Partial<QueueItemInput>) => void;
   error?: (field: string) => string | undefined;
+  /** QA 3/12/69: เครื่องที่มีข้อมูลในระบบแล้ว (เลือกจากคลัง/เครื่องของลูกค้า) — ไม่ให้กรอกเครื่องกรองและเงื่อนไข PM ซ้ำ (ใช้ข้อมูลของเครื่อง) */
+  fromStock?: boolean;
 }) {
   // ช่องว่าง = 0 (ส่งค่าเสมอ เพื่อให้การแก้ไขล้างค่าเดิมได้ — QA F-05)
   const n = (v: string) => Math.max(0, Math.floor(Number(v.replace(/[^0-9]/g, "")) || 0));
   const showWarranty = WARRANTY_JOB_TYPES.includes(jobType);
   const e = (f: string) => error?.(`items.${index}.${f}`);
+  if (fromStock && !showWarranty) return null;
   return (
     <Grid container spacing={1.5} sx={{ mt: 0.5 }} data-testid={`queue-item-extras-${index}`}>
+      {fromStock ? null : (
       <Grid size={{ xs: 12, sm: 4 }}>
         <FilterUnitField size="small" value={item.filterUnit ?? ""} onChange={(v) => onChange({ filterUnit: v })} testId={`queue-item-${index}-filterUnit`} />
       </Grid>
+      )}
       {showWarranty ? (
         <>
           <Grid size={{ xs: 6, sm: 2 }}>
@@ -45,6 +51,7 @@ export default function QueueItemExtras({
           </Grid>
         </>
       ) : null}
+      {fromStock ? null : (<>
       <Grid size={{ xs: 12, sm: 3.5 }}>
         <TextField
           select
@@ -76,6 +83,7 @@ export default function QueueItemExtras({
           <TextField fullWidth size="small" label="ทุกกี่เดือน" inputProps={{ inputMode: "numeric", "data-testid": `queue-item-pm-every-${index}` }} value={item.pmEveryMonths || ""} onChange={(ev) => onChange({ pmEveryMonths: n(ev.target.value) })} error={!!e("pmEveryMonths")} helperText={e("pmEveryMonths")} />
         </Grid>
       ) : null}
+      </>)}
     </Grid>
   );
 }

@@ -2,11 +2,13 @@
 
 // ฟอร์มเปิดคิว (QUEUE 01) — แยกการ์ด รายละเอียดงาน / ลูกค้าและสถานที่ / เครื่อง ตามฟอร์มเปิดงานเดิม
 // ใช้ตัวเลือกเดิมของระบบ (ประเภทงาน ประเภทลูกค้า ฐานลูกค้า/สาขา) · ยังไม่บังคับ SN · ไม่มีช่าง/วันนัดจริง
-import EquipmentModelFields, { loadEquipmentModelRows } from "@/components/EquipmentModelFields";
+import EquipmentModelFields, { LEGACY_MACHINE_TYPES, loadEquipmentModelRows } from "@/components/EquipmentModelFields";
+import QueueRequirementLines from "@/components/serviceQueue/QueueRequirementLines";
+import { isModelPending, isStockItem, newRequestGroupId, newRequirement, requirementGroups, requirementIssues } from "@/lib/queueRequirements";
 import type { MasterRow } from "@/lib/equipmentModelCascade";
 import Autocomplete from "@mui/material/Autocomplete";
 import DateField from "@/components/DateField";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -167,6 +169,10 @@ export default function QueueForm({
   const picking = pickMode === "stock";
   // FB-16 (Feedback 30/11/69): งานติดตั้ง/ส่งเครื่อง — เซลล์เลือกแค่รุ่น แล้ว Admin เป็นผู้จัดเครื่อง (SN) ให้ · Admin ยังเลือกจากคลังได้
   const modelOnly = !admin && (!v.jobType || usesStockMachines(v.jobType));
+  // QA 3/12/69: งานติดตั้ง/ส่งเครื่อง = "เครื่องที่ต้องการ" เป็นรายการ (รุ่น + จำนวน + สภาพ) แทนการเลือกเครื่องทีละตัว
+  //   Admin ยังเลือกเครื่องจากคลังเพิ่มได้ (การ์ด "จากคลัง" ด้านล่าง)
+  const reqMode = !itemsFromJob && (!v.jobType || usesStockMachines(v.jobType));
+  const [unknownSet, setUnknownSet] = useState<Set<string>>(() => new Set());
   const [addExt, setAddExt] = useState(false);
   const [localErr, setLocalErr] = useState<string | null>(null);
   // D-05: ช่องที่ขาด (ตรวจก่อนส่ง) · หน้าตรวจทาน · วางข้อความ LINE
@@ -179,6 +185,8 @@ export default function QueueForm({
   // D-07A: รุ่นตามประเภทของเครื่องที่ยังไม่มีในคลัง มาจาก Equipment Model Master (EquipmentModelFields)
   // แถวเปล่าค่าเริ่มต้น (ยังไม่กรอกอะไร) ถูกแทนที่เมื่อเลือกเครื่องจากคลัง
   const isFilled = (it: QueueItemInput) => !!(it.equipmentId || it.machineType || it.model || it.serial || it.note);
+  // QA 3/12/69: รายการความต้องการที่เพิ่งกดเพิ่ม (ยังไม่เลือกรุ่น) ต้องไม่หายเมื่อ Admin เลือกเครื่องจากคลังเพิ่ม
+  const keepRow = (it: QueueItemInput) => isFilled(it) || (!it.equipmentId && !!(it.requestGroup ?? "").trim());
   const set = <K extends keyof QueueFormValues>(k: K, val: QueueFormValues[K]) => setV((p) => ({ ...p, [k]: val }));
   const setItem = (i: number, patch: Partial<QueueItemInput>) =>
     setV((p) => ({ ...p, items: p.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) }));
@@ -201,6 +209,30 @@ export default function QueueForm({
     return /หัว/.test(cat) || ((r?.type ?? it.machineType) === "เครื่องทำน้ำแข็ง" && !!r && !/ถัง/.test(cat));
   };
   const binRows = modelRows.filter((r) => /ถัง/.test(r.category) && !/พร้อมถัง/.test(r.category));
+  const machineTypes = useMemo(() => {
+    const ts = [...new Set(modelRows.map((r) => r.type).filter(Boolean))];
+    return ts.length ? ts : LEGACY_MACHINE_TYPES;
+  }, [modelRows]);
+  // รายการที่ยังไม่ได้เลือกเครื่องจากคลังต้องมี requestGroup (key คงที่ ไม่ขึ้นกับลำดับ) — รายการเดิม/ที่เพิ่มจากทางอื่นได้กลุ่มของตัวเอง
+  useEffect(() => {
+    if (!reqMode || !v.items.some((it) => !isStockItem(it) && !(it.requestGroup ?? "").trim())) return;
+    setV((p) => ({ ...p, items: p.items.map((it) => (isStockItem(it) || (it.requestGroup ?? "").trim() ? it : { ...it, requestGroup: newRequestGroupId() })) }));
+  }, [reqMode, v.items]);
+  // ยังไม่ทราบรุ่น = ติ๊กไว้ หรือมีประเภทแต่ไม่มีรุ่น (คิวที่บันทึกไว้)
+  const unknownKeys = useMemo(() => {
+    const out = new Set<string>(unknownSet);
+    requirementGroups(v.items).forEach((g) => isModelPending(v.items[g.indexes[0]]) && out.add(g.key));
+    return out;
+  }, [unknownSet, v.items]);
+  const setUnknown = (key: string, on: boolean) =>
+    setUnknownSet((prev) => {
+      const n = new Set(prev);
+      if (on) n.add(key);
+      else n.delete(key);
+      return n;
+    });
+  /** ตรวจรายการความต้องการก่อนส่ง (รุ่น หรือ ประเภทเมื่อไม่ทราบรุ่น) */
+  const reqProblems = (): string[] => (reqMode ? requirementIssues(v.items, unknownKeys) : []);
   const pairBin = (i: number, bin: MasterRow | null) =>
     setV((p) => {
       const head = p.items[i];
@@ -285,6 +317,13 @@ export default function QueueForm({
       }}
       onSubmit={(e) => {
         e.preventDefault();
+        // QA 3/12/69: ทุกรายการเครื่องที่ต้องการต้องมีรุ่น (หรือประเภทเมื่อไม่ทราบรุ่น) — เดิมรายการที่ยังไม่เลือกรุ่นถูกตัดทิ้งเงียบ ๆ
+        const reqIss = reqProblems();
+        if (reqIss.length) {
+          setLocalErr(reqIss.join(" · "));
+          focusField("queue-sec-machines");
+          return;
+        }
         if (review) {
           const out = cleaned();
           const found = queueFormIssues(out);
@@ -514,20 +553,40 @@ export default function QueueForm({
 
           <Sec
             id="queue-sec-machines"
-            title={secTitle(3, "เครื่องที่ต้องไป", !itemsFromJob, ` (${v.items.length})`)}
+            title={secTitle(3, reqMode ? "เครื่องที่ต้องการ" : "เครื่องที่ต้องไป", !itemsFromJob, ` (${v.items.length})`)}
           >
             {err("items") ? <Alert severity="error">{err("items")}</Alert> : null}
+            {reqMode ? (
+              <QueueRequirementLines
+                items={v.items}
+                setItems={(fn) => setV((p) => ({ ...p, items: fn(p.items) }))}
+                jobType={v.jobType}
+                unknownKeys={unknownKeys}
+                setUnknown={setUnknown}
+                machineTypes={machineTypes}
+                isHead={isHead}
+                binRows={binRows}
+                pairBin={pairBin}
+                error={err}
+                onAdd={() => {
+                  setPickMode(null);
+                  setV((p) => ({ ...p, items: [...p.items.filter((it) => isStockItem(it) || isFilled(it) || (it.requestGroup ?? "").trim()), newRequirement()] }));
+                }}
+              />
+            ) : null}
             <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+              {reqMode && !admin ? null : (
               <Button
                 id="queue-items"
                 variant={pickMode ? "outlined" : "contained"}
                 startIcon={<SearchIcon />}
-                onClick={() => setPickMode((m) => (m ? null : modelOnly ? "model" : "stock"))}
+                onClick={() => setPickMode((m) => (m ? null : reqMode ? "stock" : modelOnly ? "model" : "stock"))}
                 disabled={v.items.length >= 50}
                 data-testid="queue-pick-machine"
               >
-                {pickMode ? "ปิดตัวเลือกเครื่อง" : "เลือกเครื่องที่ต้องการ"}
+                {pickMode ? "ปิดตัวเลือกเครื่อง" : reqMode ? "เลือกเครื่องจากคลัง (Admin)" : "เลือกเครื่องที่ต้องการ"}
               </Button>
+              )}
               {/* CR-EX01 §14.2: เพิ่มเครื่องลูกค้าภายนอกจากหน้าเปิดคิว (ต้องเลือกลูกค้าก่อน) */}
               {has("svcqueue:request") || has("equipment:create") ? (
                 <Button size="small" variant="text" startIcon={<AddIcon />} onClick={() => setAddExt(true)} disabled={!v.customerId || v.items.length >= 50} data-testid="queue-add-external">
@@ -535,6 +594,7 @@ export default function QueueForm({
                 </Button>
               ) : null}
             </Stack>
+            {reqMode ? null : (
             <Typography variant="body2" color="text.secondary">
               {modelOnly
                 ? "งานติดตั้ง/ส่งเครื่อง: เลือกรุ่นที่ต้องการ แล้ว Admin จัดเครื่อง (SN) จากคลังให้"
@@ -544,7 +604,8 @@ export default function QueueForm({
               {" · เลือกเครื่องเดิมซ้ำไม่ได้ · สูงสุด 50 เครื่อง"}
               {editing ? " · รายการเดิมคงรหัสรายการไว้ ไม่สร้างเครื่องซ้ำ" : ""}
             </Typography>
-            {pickMode && !modelOnly ? (
+            )}
+            {pickMode && !modelOnly && !reqMode ? (
               <ToggleButtonGroup
                 exclusive
                 size="small"
@@ -557,7 +618,7 @@ export default function QueueForm({
                 <ToggleButton value="model" sx={{ px: 2 }}>ยังไม่มีในคลัง (เลือกรุ่น)</ToggleButton>
               </ToggleButtonGroup>
             ) : null}
-            {pickMode === "model" ? (
+            {pickMode === "model" && !reqMode ? (
               <Box sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1, display: "flex", flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
                 <Typography variant="body2" sx={{ flex: "1 1 260px" }}>
                   {modelOnly ? "เพิ่มเครื่องตามรุ่น — Admin จะจัดเครื่องจริง (SN) จากคลังให้หลังรับคิว" : "เพิ่มเครื่องโดยเลือกรุ่นจากข้อมูลหลัก ระบบออกเลขชั่วคราวให้ แล้วใส่ SN จริงทีหลัง"}
@@ -574,12 +635,12 @@ export default function QueueForm({
               onClose={() => setAddExt(false)}
               onCreated={(e) => {
                 setAddExt(false);
-                setV((p) => ({ ...p, items: [...p.items.filter(isFilled), { machineType: "", model: e.model, serial: e.hasRealSerial ? e.serial : "", equipmentId: e.id, internalCode: e.hasRealSerial ? "" : e.serial, note: "" }] }));
+                setV((p) => ({ ...p, items: [...p.items.filter(keepRow), { machineType: "", model: e.model, serial: e.hasRealSerial ? e.serial : "", equipmentId: e.id, internalCode: e.hasRealSerial ? "" : e.serial, note: "" }] }));
               }}
               onUseExisting={(e) => {
                 setAddExt(false);
                 if (v.items.some((i) => i.equipmentId === e.id)) return;
-                setV((p) => ({ ...p, items: [...p.items.filter(isFilled), { machineType: "", model: e.model, serial: e.serial.startsWith("TMP-") ? "" : e.serial, equipmentId: e.id, internalCode: e.serial.startsWith("TMP-") ? e.serial : "", note: "" }] }));
+                setV((p) => ({ ...p, items: [...p.items.filter(keepRow), { machineType: "", model: e.model, serial: e.serial.startsWith("TMP-") ? "" : e.serial, equipmentId: e.id, internalCode: e.serial.startsWith("TMP-") ? e.serial : "", note: "" }] }));
               }}
             />
             {picking ? (
@@ -597,7 +658,7 @@ export default function QueueForm({
                     setV((p) => ({
                       ...p,
                       items: [
-                        ...p.items.filter(isFilled),
+                        ...p.items.filter(keepRow),
                         {
                           machineType: e.machineType,
                           model: e.model,
@@ -617,7 +678,7 @@ export default function QueueForm({
                 ดึงเครื่องที่อยู่ที่สาขานี้มาให้ {autoPulled.n} เครื่อง — ลบเครื่องที่ไม่ต้องให้ช่างไปออกได้
               </Alert>
             ) : null}
-            {v.items.length === 0 ? (
+            {reqMode && !v.items.some(isStockItem) ? null : !reqMode && v.items.length === 0 ? (
               <Alert severity="info" data-testid="queue-no-machine">
                 ยังไม่ได้เลือกเครื่อง — กด “เลือกเครื่องที่ต้องการ”
               </Alert>
@@ -625,6 +686,8 @@ export default function QueueForm({
               <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }} data-testid="queue-items-table">
                 {v.items.map((it, i) => {
                   const fromStock = !!it.equipmentId;
+                  // QA 3/12/69: งานติดตั้ง/ส่งเครื่อง — รายการที่ยังไม่ได้เลือกจากคลังแสดงใน "เครื่องที่ต้องการ" ด้านบนแล้ว
+                  if (reqMode && !fromStock) return null;
                   const removeBtn = (
                     <Button size="small" variant="outlined" sx={{ ml: "auto" }} aria-label={`เอาเครื่องที่ ${i + 1} ออกจากคิว`} title="เอาออกจากคิว (ไม่ลบเครื่องในคลัง)" onClick={() => set("items", v.items.filter((_, j) => j !== i))}>
                       เอาออก
@@ -727,7 +790,7 @@ export default function QueueForm({
                       )}
                       {fromStock && err(`items.${i}`) ? <Typography variant="caption" color="error" sx={{ fontWeight: 600 }}>{err(`items.${i}`)}</Typography> : null}
                       <Box sx={{ mt: 1 }}>
-                        <QueueItemExtras item={it} index={i} jobType={v.jobType} onChange={(p) => setItem(i, p)} error={err} />
+                        <QueueItemExtras item={it} index={i} jobType={v.jobType} onChange={(p) => setItem(i, p)} error={err} fromStock={fromStock} />
                       </Box>
                     </Paper>
                   );
@@ -923,6 +986,7 @@ function QueueReviewDialog({
                     <TableCell>ประเภท</TableCell>
                     <TableCell>รุ่น</TableCell>
                     <TableCell>SN / เครื่องในคลัง</TableCell>
+                    <TableCell>สภาพที่ต้องการ</TableCell>
                     <TableCell>เครื่องกรอง</TableCell>
                     <TableCell>หมายเหตุเครื่อง</TableCell>
                   </TableRow>
@@ -936,6 +1000,7 @@ function QueueReviewDialog({
                       <TableCell className="code">
                         {it.serial || (it.equipmentId ? `Pending Serial · ${it.internalCode || "เครื่องในคลัง"}` : "ยังไม่มี SN")}
                       </TableCell>
+                      <TableCell>{it.equipmentId ? "จากคลัง" : it.condition === "NEW" ? "ใหม่" : it.condition || (it.model ? "ไม่ระบุ" : "รอยืนยันรุ่น")}</TableCell>
                       <TableCell>{it.filterUnit || "—"}</TableCell>
                       <TableCell>{it.note || "—"}</TableCell>
                     </TableRow>
