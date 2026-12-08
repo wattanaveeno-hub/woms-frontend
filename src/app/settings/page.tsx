@@ -38,6 +38,10 @@ const SECTIONS: { title: string; items: { href: string; title: string; sub: stri
       { href: "/settings/bill-approval", title: "ผู้อนุมัติบิลช่าง", sub: "ใครอนุมัติบิล และใครอนุมัติจ่ายเงินหลังออกใบวางบิล" },
     ],
   },
+  {
+    title: "ระบบ (Developer / MA)",
+    items: [{ href: "/settings/data-wipe", title: "ลบข้อมูลทั้งหมด", sub: "ล้างข้อมูลทั้งระบบ เก็บไว้เฉพาะบัญชีผู้ใช้ · ใช้ได้เฉพาะ UAT" }],
+  },
 ];
 
 export default function SettingsPage() {
@@ -45,6 +49,8 @@ export default function SettingsPage() {
   const allowed = new Set(visibleGroups(navGroups(FEATURES), has, user?.role).flatMap((g) => g.links.map((l) => l.href)));
   // FB-20: หน้าผู้อนุมัติบิลไม่อยู่ในเมนูหลัก — แสดงให้ผู้ที่เกี่ยวกับการอนุมัติบิล
   if (has("bill:approve") || has("bill:review") || user?.role === "ceo" || user?.role === "developer") allowed.add("/settings/bill-approval");
+  // ลบข้อมูลทั้งหมด: บทบาท Developer/MA เท่านั้น (ให้ผ่านสิทธิ์รายเมนูไม่ได้)
+  if (user?.role === "developer") allowed.add("/settings/data-wipe");
   const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => allowed.has(i.href)) })).filter((s) => s.items.length);
 
   return (

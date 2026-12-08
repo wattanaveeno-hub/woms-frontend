@@ -280,6 +280,24 @@ export interface CaretakerSuggestion {
   reason: string;
 }
 /** CR-EQ01: รายการเครื่องที่ต้องการ (ไม่ใช่เครื่องจริง) + การจองที่ active */
+export interface DataWipeCount {
+  name: string;
+  count: number;
+}
+export interface DataWipeStatus {
+  enabled: boolean;
+  envName: string;
+  keepRules: { name: string; reason: string }[];
+  wipe: DataWipeCount[];
+  keep: DataWipeCount[];
+}
+export interface DataWipeResult {
+  ok: boolean;
+  total: number;
+  deleted: DataWipeCount[];
+  failed: { name: string; error: string }[];
+}
+
 export interface MySignature {
   hasSignature: boolean;
   version: number;
@@ -2096,6 +2114,10 @@ export const api = {
   saveMySignature: (body: { image: string; source: "DRAWN" | "UPLOAD"; expectedVersion: number }) =>
     request<MySignature>("/api/me/signature", { method: "PUT", body: JSON.stringify({ ...body, confirm: true }) }),
   deleteMySignature: () => request<MySignature>("/api/me/signature", { method: "DELETE" }),
+  // ลบข้อมูลทั้งหมด (Developer/MA · เฉพาะระบบที่เปิด DATA_WIPE_ENABLED — UAT)
+  dataWipeStatus: () => request<DataWipeStatus>("/api/system/data-wipe"),
+  runDataWipe: (confirmText: string, password: string) =>
+    request<DataWipeResult>("/api/system/data-wipe", { method: "POST", body: JSON.stringify({ confirmText, password }) }),
   // FB-24 (07/12/69): แจ้งปัญหาภายในใบงาน → Admin รับรู้ · Admin ปิดเรื่องพร้อมวิธีแก้
   jobIssues: (jobId: string) => request<{ items: JobIssue[] }>(`/api/jobs/${encodeURIComponent(jobId)}/issues`),
   reportJobIssue: (jobId: string, body: { category: JobIssueCategory; detail: string }) =>
