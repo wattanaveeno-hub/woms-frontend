@@ -55,8 +55,24 @@ export interface BillSubmitSignoff {
   total: number;
 }
 
+/** FB-02 ผู้ตรวจลงชื่อตรวจ (round = รอบที่ส่ง · total = ยอด ณ เวลาลงชื่อ) */
+export interface BillReviewSignoff extends BillSubmitSignoff {
+  round: string;
+  note?: string;
+}
+
+/** FB-02: ลายเซ็นผู้ตรวจที่ยังนับได้ = รอบที่ส่งล่าสุด และยอดตรงกับยอดปัจจุบัน (กติกาเดียวกับ backend) */
+export function validReviewSignoffs(bill: { reviewSignoffs?: BillReviewSignoff[]; submittedAt?: string }, currentTotal: number): BillReviewSignoff[] {
+  const round = String(bill.submittedAt ?? "");
+  return (bill.reviewSignoffs ?? []).filter((r) => r.round === round && Math.abs(Number(r.total) - Number(currentTotal)) < 0.005);
+}
+
 export interface TechBillV2 extends Omit<TechBill, "totals"> {
   submitSignoffs?: BillSubmitSignoff[];
+  /** FB-02/03 */
+  reviewSignoffs?: BillReviewSignoff[];
+  paymentApprovalSignoffId?: string;
+  paymentApprovalSignedAt?: string;
   format: "JOB" | "MACHINE";
   machineItems: BillMachineItem[];
   jobCosts: BillJobCost[];
@@ -165,7 +181,10 @@ export const billsApi = {
     updatedAt: string
   ) => request<TechBillV2>(`/api/bills/${enc(id)}`, { method: "PATCH", body: JSON.stringify({ ...values, updatedAt }) }),
   /** FB-14: ส่งตรวจ (SUBMITTED) ต้องส่ง techSignature ของผู้ส่ง */
-  setStatus: (id: string, status: BillStatus, note = "", payment?: PaymentInput, extra?: { techSignature?: string }) =>
+  /** FB-02: ผู้ตรวจลงชื่อตรวจบิล */
+  reviewSign: (id: string, signature: string, note = "") =>
+    request<TechBillV2>(`/api/bills/${enc(id)}/review-sign`, { method: "POST", body: JSON.stringify({ signature, note }) }),
+  setStatus: (id: string, status: BillStatus, note = "", payment?: PaymentInput, extra?: { techSignature?: string; approverSignature?: string }) =>
     request<TechBillV2>(`/api/bills/${enc(id)}/status`, {
       method: "POST",
       body: JSON.stringify({ status, note, ...(payment ?? {}), ...(extra ?? {}) }),

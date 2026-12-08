@@ -11,7 +11,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Typography from "@mui/material/Typography";
-import SignaturePad from "@/components/SignaturePad";
+import OwnSignatureInput from "@/components/OwnSignatureInput";
 import { useAuth } from "@/lib/AuthContext";
 
 interface SignRequest {
@@ -53,7 +53,8 @@ export function useSignOff() {
         <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
           ลายเซ็นผู้ส่ง *
         </Typography>
-        {req ? <SignaturePad onChange={setSig} hint="ลงนามในกรอบด้านบน" /> : null}
+        {/* FB-01: เซ็นใหม่ หรือใช้ลายเซ็นที่บันทึกไว้ของตนเอง (ยังต้องกดยืนยันลงนาม) */}
+        {req ? <OwnSignatureInput onChange={setSig} hint="ลงนามในกรอบด้านบน" /> : null}
       </DialogContent>
       <DialogActions>
         <Button onClick={() => close(null)}>ยกเลิก</Button>

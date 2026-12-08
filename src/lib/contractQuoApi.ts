@@ -103,6 +103,12 @@ export const contractQuoApi = {
 
   byEquipment: (equipmentId: string) => request<EquipmentContracts>(`/api/contracts/by-equipment/${enc(equipmentId)}`),
 
+  // FB-08 (07/12/69): รูปสินค้า · ลายเซ็นเซลล์
+  addQuotationImage: (id: string, image: string, caption = "") =>
+    request<Quotation>(`/api/quotations/${enc(id)}/images`, { method: "POST", body: JSON.stringify({ image, caption }) }),
+  removeQuotationImage: (id: string, imageId: string) => request<Quotation>(`/api/quotations/${enc(id)}/images/${enc(imageId)}`, { method: "DELETE" }),
+  salesSignQuotation: (id: string, signature: string) =>
+    request<Quotation>(`/api/quotations/${enc(id)}/sales-sign`, { method: "POST", body: JSON.stringify({ signature }) }),
   openJobFromQuotation: (
     id: string,
     body: {
@@ -139,12 +145,20 @@ export function quotationLineText(
     const name = scrub(l.partName);
     return desc && desc !== name ? `${name} — ${desc}` : name;
   }
-  return desc;
+  // FB-07/08: ตรงกับ backend quotationLineDisplayText — รุ่นเครื่องที่ขาย · เงื่อนไข Package PM / เช่า
+  const extra: string[] = [];
+  const x = l as any;
+  if (x.kind === "MACHINE_SALE" && x.model && !desc.includes(x.model)) extra.push(`รุ่น ${x.model}`);
+  if (x.kind === "PM_PACKAGE" && x.pmRounds) extra.push(`PM ${x.pmRounds} ครั้ง ทุก ${x.pmIntervalMonths ?? 0} เดือน · อายุสิทธิ์ ${x.pmTermMonths ?? 0} เดือน`);
+  if (x.kind === "RENTAL_PACKAGE" && x.rentTermMonths) extra.push(`สัญญาเช่า ${x.rentTermMonths} เดือน`);
+  return [desc, ...extra].filter(Boolean).join(" · ");
 }
 
 export const QUOTATION_LINE_KIND_LABEL: Record<string, string> = {
   SERVICE: "ค่าบริการ",
   PART: "อะไหล่",
   PM_PACKAGE: "Package PM",
+  MACHINE_SALE: "ขายเครื่อง",
+  RENTAL_PACKAGE: "Package เช่า",
   OTHER: "อื่น ๆ",
 };

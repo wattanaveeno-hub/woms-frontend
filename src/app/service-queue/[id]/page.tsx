@@ -754,6 +754,42 @@ function ServiceQueueDetailInner() {
         </Paper>
       ) : null}
 
+      {/* FB-21 (Feedback 07/12/69): ปุ่มตามคิวของเซลล์เจ้าของคิว → แจ้งเตือน Admin · ระบบกันกดซ้ำ 30 นาที */}
+      {canFollowUp(q, user?.id ?? "", has("svcqueue:admin")) ? (
+        <Paper variant="outlined" sx={{ p: 1.5, mb: 2, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5 }} data-testid="queue-follow-up">
+          <Box sx={{ flex: "1 1 240px" }}>
+            <Typography sx={{ fontWeight: 700 }}>คิวนี้ช้าไปหรือเปล่า?</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {q.lastFollowUpAt
+                ? `ตามล่าสุดเมื่อ ${bangkokTime(q.lastFollowUpAt)} — Admin ได้รับแจ้งแล้ว`
+                : "กด “ตามคิว” เพื่อแจ้ง Admin ให้ดำเนินการคิวนี้ต่อ"}
+            </Typography>
+          </Box>
+          <Button
+            variant="contained"
+            disabled={busy}
+            data-testid="queue-follow-up-btn"
+            sx={{ minHeight: 44 }}
+            onClick={async () => {
+              const note = await dialog.prompt({
+                title: `ตามคิว ${q.queueNo}`,
+                label: "ข้อความถึง Admin (ไม่บังคับ)",
+                type: "textarea",
+                help: "เช่น ลูกค้าโทรถามวันเข้า · ระบบแจ้ง Admin ทุกคนที่ดูแลคิว",
+                confirmLabel: "ส่งแจ้ง Admin",
+              });
+              if (note === null) return;
+              await run("ตามคิว", async () => {
+                const r = await sqApi.followUp(q.id, note);
+                setQueue(r.queue);
+              });
+            }}
+          >
+            ตามคิว
+          </Button>
+        </Paper>
+      ) : null}
+
       {q.status === "READY_TO_OPEN" ? (
         <Alert severity="warning" sx={{ mb: 2 }}>
           ลูกค้าคอนเฟิร์มแล้ว{cur?.confirmedByName ? ` (บันทึกโดย ${cur.confirmedByName})` : ""} — รอ Admin ตรวจข้อมูลแล้วกด “{q.mode === "RESCHEDULE" ? "ยืนยันส่งงานเดิมกลับ" : "ตรวจและเปิดงาน (ออก JN)"}”
@@ -1140,4 +1176,11 @@ export default function ServiceQueueDetailPage() {
       <ServiceQueueDetailInner />
     </WomsPermissionGate>
   );
+}
+
+/** FB-21: เซลล์เจ้าของคิว / ผู้เปิดคิว / เซลล์ผู้รับผิดชอบคิว PM ตามคิวที่ยังดำเนินการอยู่ได้ (Admin เป็นผู้ถูกตาม) */
+function canFollowUp(q: { status: string; ownerSaleId?: string; createdById?: string; pmSaleId?: string }, userId: string, isAdmin: boolean): boolean {
+  if (isAdmin || !userId) return false;
+  if (!["WAIT_ASSIGN", "WAIT_TECH", "TECH_REPLIED", "WAIT_CUSTOMER", "READY_TO_OPEN"].includes(q.status)) return false;
+  return [q.ownerSaleId, q.createdById, q.pmSaleId].some((x) => (x ?? "") === userId);
 }

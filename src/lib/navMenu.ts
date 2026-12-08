@@ -76,6 +76,8 @@ export function navGroups(features: { chat: boolean; serviceQueue: boolean; tech
       icon: "equipment",
       links: [
         { href: "/customers", label: "ลูกค้า", perm: "partners:view" },
+        // FB-09 (7 ธ.ค. 69): นำเข้าลูกค้า สาขา และเครื่องเดิมร่วมกัน — สิทธิ์ customers:import_equipment (ตรวจที่ backend)
+        { href: "/customers/import", label: "นำเข้าลูกค้าและเครื่องเดิม", perm: "customers:import_equipment" },
         // RBAC Matrix EQ-01: ดูรายการเครื่อง = inventory:view
         { href: "/equipment", label: "คลังเครื่อง", perm: "inventory:view" },
         // UAT2-16 (Phase 7): รับเครื่องเข้าคลัง — Matrix EQ-03 (equipment:create)

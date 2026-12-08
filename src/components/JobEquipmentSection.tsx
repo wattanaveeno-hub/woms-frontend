@@ -17,6 +17,7 @@ import type {
   Options,
 } from "@/lib/types";
 import MachinePicker from "@/components/MachinePicker";
+import { machinePickRule } from "@/lib/machinePickRule";
 import LineContractSelect from "@/components/LineContractSelect";
 import Grid from "@mui/material/Grid2";
 import MenuItem from "@mui/material/MenuItem";
@@ -87,6 +88,9 @@ export interface JobEquipmentSectionProps {
   footer?: React.ReactNode;
   /** โหมด edit — ให้หน้าแม่โหลดข้อมูลใหม่ทั้งใบ */
   onChanged?: () => void | Promise<void>;
+  /** FB-11: ลูกค้า/สาขาของใบงาน — ใช้กรองเครื่องที่เลือกได้ตามประเภทงาน (ไม่ส่ง = ใบงานยังไม่ผูกลูกค้า) */
+  customerId?: string;
+  siteId?: string;
 }
 
 let seq = 0;
@@ -325,6 +329,8 @@ export default function JobEquipmentSection({
   title = "อุปกรณ์ในใบงาน",
   titlePrefix,
   footer,
+  customerId = "",
+  siteId = "",
 }: JobEquipmentSectionProps) {
   const dialog = useDialog();
   const toast = useToast();
@@ -372,6 +378,7 @@ export default function JobEquipmentSection({
     };
   }, [model, open, tab, takenKey]);
 
+  const pickRule = machinePickRule(jobType, customerId, siteId, mode === "create");
   const count = mode === "create" ? pending.length : lines.length;
   // ใบงานเก่าที่ยังไม่มีแถวเชื่อม แต่มีข้อความเครื่องเดิมอยู่ — D-01: รุ่นอย่างเดียว (ไม่มี serial) ก็ต้องแสดง
   const legacyOnly = mode === "edit" && legacyMachineShown(lines.length, legacy);
@@ -803,8 +810,12 @@ export default function JobEquipmentSection({
           {tab === "pick" ? (
             <Box sx={{ mt: 2 }}>
               {/* FB-03: ประเภท → รุ่น → ใหม่/เก่า → SN/รุ่น · ค้น SN ได้ตรง ๆ · เครื่องไม่มี SN อ้าง Machine Record เดิม */}
+              {/* FB-11: เครื่องที่เลือกได้ตามประเภทงาน — ติดตั้ง/ส่งเครื่อง = เครื่องว่างในคลัง ·
+                  ซ่อม/PM/ย้าย/เก็บคืน = เครื่องของลูกค้า/สาขาในใบงาน · backend ตรวจซ้ำตอนบันทึกเสมอ */}
               <MachinePicker
                 busy={busy}
+                availableOnly={pickRule.availableOnly}
+                atCustomer={pickRule.atCustomer}
                 selectedIds={(mode === "create" ? pending.map((p) => p.equipmentId ?? "") : lines.map((l) => l.equipmentId)).filter(Boolean)}
                 onPick={(e) =>
                   add(

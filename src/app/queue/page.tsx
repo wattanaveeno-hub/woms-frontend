@@ -1,5 +1,6 @@
 "use client";
 
+import { WomsSearchBar } from "@/components/woms";
 import { useCallback, useEffect, useState } from "react";
 import DateField from "@/components/DateField";
 import Link from "next/link";
@@ -121,13 +122,10 @@ export default function QueuePage() {
             </option>
           ))}
         </select>
-        <input
-          className="input"
-          style={{ flex: 1, minWidth: 180 }}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="ค้นหาเลขคิว / ลูกค้า / ที่อยู่ / serial"
-        />
+        {/* FB-14: ช่องค้นหาแบบเดียวกับทุกหน้า */}
+        <div style={{ flex: 1, minWidth: 180 }}>
+          <WomsSearchBar value={q} onChange={setQ} placeholder="เลขคิว / ลูกค้า / ที่อยู่ / SN" label="ค้นหาคิว" />
+        </div>
       </div>
 
       {error ? <div className="alert alert-error">{error}</div> : null}

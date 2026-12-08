@@ -10,6 +10,7 @@ import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { api, ApiError, type AllocationHistoryItem, type RequestedLine } from "@/lib/api";
 import { bangkokTime } from "@/lib/serviceQueueRules";
@@ -30,6 +31,8 @@ export default function JobAllocationPanel({ jobId, jobStatus, onChanged }: { jo
   const [pick, setPick] = useState<Record<string, { id: string; serial: string }>>({});
   // P15: รายการที่เลือกแหล่ง "รับที่คลัง Hoshizaki" (เครื่องยังไม่มี SN)
   const [supplierOf, setSupplierOf] = useState<Record<string, string>>({});
+  // FB-22: แหล่ง "อื่น ๆ" ต้องกรอกว่ารับเครื่องจากที่ไหน
+  const [otherOf, setOtherOf] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const canEdit = has("svcqueue:admin") && (jobStatus === "OPEN" || jobStatus === "HOLD");
 
@@ -57,10 +60,12 @@ export default function JobAllocationPanel({ jobId, jobStatus, onChanged }: { jo
     const p = pick[l.lineId];
     const supplier = supplierOf[l.lineId];
     if (!supplier && !p?.id) return toast.error("เลือกเครื่องในคลังก่อน");
+    const otherNote = (otherOf[l.lineId] ?? "").trim();
+    if (supplier === "OTHER" && !otherNote) return toast.error("ระบุแหล่งเครื่อง (อื่น ๆ) ก่อนจัดเครื่อง");
     if (supplier) {
       const ok = await dialog.confirm({
         title: `จัดเครื่องที่ยังไม่มี SN ให้ ${l.machineType || "เครื่อง"} ${l.model || ""}?`,
-        message: "ระบบจะสร้างเครื่องในคลังแบบรอ SN (เลขชั่วคราว) รุ่นตามรายการนี้ แล้วจัดให้ใบงานทันที · ช่างปิดงานได้ · ลง SN จริงที่หน้าคลังเครื่องเมื่อได้รับเครื่อง",
+        message: `${supplier === "OTHER" ? `แหล่งเครื่อง: ${otherNote} · ` : ""}ระบบจะสร้างเครื่องในคลังแบบรอ SN (เลขชั่วคราว) รุ่นตามรายการนี้ แล้วจัดให้ใบงานทันที · ช่างปิดงานได้ · ลง SN จริงที่หน้าคลังเครื่องเมื่อได้รับเครื่อง`,
         confirmLabel: "จัดเครื่อง (รอ SN)",
       });
       if (!ok) return;
@@ -68,9 +73,10 @@ export default function JobAllocationPanel({ jobId, jobStatus, onChanged }: { jo
     setBusy(true);
     try {
       if (supplier) {
-        const r = await api.allocateLineFromSupplier(l.lineId, supplier);
+        const r = await api.allocateLineFromSupplier(l.lineId, supplier, supplier === "OTHER" ? otherNote : "");
         toast.success(`จัดเครื่อง ${r.serial} (รอ SN) แล้ว`);
         setSupplierOf((x) => ({ ...x, [l.lineId]: "" }));
+        setOtherOf((x) => ({ ...x, [l.lineId]: "" }));
       } else {
         await api.allocateLine(l.lineId, p.id);
         toast.success(`จัดเครื่อง ${p.serial} แล้ว`);
@@ -133,6 +139,7 @@ export default function JobAllocationPanel({ jobId, jobStatus, onChanged }: { jo
               <Stack key={a.allocationId} direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }}>
                 <Typography variant="body2" className="code" sx={{ flex: 1 }}>
                   เครื่อง {a.serial || a.equipmentId}
+                  {a.source === "OTHER" && a.sourceNote ? ` · แหล่ง: อื่น ๆ — ${a.sourceNote}` : a.source === "HOSHIZAKI" ? " · แหล่ง: คลัง Hoshizaki" : ""}
                 </Typography>
                 {canEdit ? (
                   <Button size="small" color="warning" disabled={busy} onClick={() => release(a.allocationId)}>
@@ -148,13 +155,28 @@ export default function JobAllocationPanel({ jobId, jobStatus, onChanged }: { jo
                   serial={pick[l.lineId]?.serial}
                   label={`เครื่องสำหรับ ${l.machineType}`}
                   onChange={(id, serial) => setPick((x) => ({ ...x, [l.lineId]: { id, serial } }))}
-                  extraSources={[{ value: "HOSHIZAKI", label: "รับที่คลัง Hoshizaki (ยังไม่มี SN)", helper: "ระบบสร้างเครื่องรอ SN ให้ ลง SN จริงทีหลัง" }]}
+                  extraSources={[
+                    { value: "HOSHIZAKI", label: "รับที่คลัง Hoshizaki (ยังไม่มี SN)", helper: "ระบบสร้างเครื่องรอ SN ให้ ลง SN จริงทีหลัง" },
+                    { value: "OTHER", label: "อื่น ๆ (ระบุ)", helper: "กรอกว่ารับเครื่องจากที่ไหน · ระบบสร้างเครื่องรอ SN ให้" },
+                  ]}
                   onExtraSource={(v) => setSupplierOf((x) => ({ ...x, [l.lineId]: v ?? "" }))}
                 />
+                {supplierOf[l.lineId] === "OTHER" ? (
+                  <TextField
+                    size="small"
+                    required
+                    label="แหล่งเครื่อง (อื่น ๆ)"
+                    placeholder="เช่น ยืมจากสาขาบางนา"
+                    value={otherOf[l.lineId] ?? ""}
+                    onChange={(e) => setOtherOf((x) => ({ ...x, [l.lineId]: e.target.value }))}
+                    inputProps={{ maxLength: 120, "data-testid": "allocate-other-note" }}
+                    sx={{ minWidth: 220 }}
+                  />
+                ) : null}
                 <Button
                   variant="contained"
                   size="small"
-                  disabled={busy || (!supplierOf[l.lineId] && !pick[l.lineId]?.id)}
+                  disabled={busy || (!supplierOf[l.lineId] && !pick[l.lineId]?.id) || (supplierOf[l.lineId] === "OTHER" && !(otherOf[l.lineId] ?? "").trim())}
                   onClick={() => allocate(l)}
                   data-testid="allocate-btn"
                 >

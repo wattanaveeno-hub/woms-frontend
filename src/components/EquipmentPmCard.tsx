@@ -48,6 +48,9 @@ export default function EquipmentPmCard({
   const [rounds, setRounds] = useState(String(equipment.pmPackageRoundsTotal || ""));
   // FB-29: ระยะสัญญา PM เช่าเป็นเดือน (ข้อมูลเดิมที่มีแต่ปี แปลงเป็นเดือนให้)
   const [years, setYears] = useState(String(equipment.pmRentalMonths || (equipment.pmRentalYears ? equipment.pmRentalYears * 12 : "") || ""));
+  // FB-10 เปลี่ยนไส้กรองทุก N รอบ PM (0 = ไม่ใช้) + รอบที่ทำไปแล้วนับจากเปลี่ยนครั้งล่าสุด
+  const [filterEvery, setFilterEvery] = useState(String(equipment.filterChangeEveryRounds || ""));
+  const [filterSince, setFilterSince] = useState(String(equipment.filterRoundsSinceChange || ""));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,6 +69,10 @@ export default function EquipmentPmCard({
     if (pmMode === "PACKAGE" && r < (equipment.pmPackageRoundsUsed ?? 0)) return setError(`จำนวนรอบต้องไม่น้อยกว่ารอบที่ใช้ไปแล้ว (${equipment.pmPackageRoundsUsed} รอบ)`);
     if (pmMode === "RENTAL" && (!Number.isInteger(y) || y < 1)) return setError("PM เช่าต้องระบุระยะสัญญาอย่างน้อย 1 เดือน");
     if (pmMode && months < 1) return setError("ระบุความถี่ PM (ทุกกี่เดือน) อย่างน้อย 1 เดือน");
+    const fe = Number(filterEvery || 0);
+    const fs = Number(filterSince || 0);
+    if (!Number.isInteger(fe) || fe < 0 || fe > 99) return setError("รอบเปลี่ยนไส้กรองต้องเป็นจำนวนเต็ม 0–99 (0 = ไม่ใช้)");
+    if (fe > 0 && (!Number.isInteger(fs) || fs < 0 || fs >= fe)) return setError(`รอบที่ทำไปแล้วต้องอยู่ระหว่าง 0–${fe - 1}`);
     const baselineChanged = !baselineLocked && lastPm !== (equipment.lastPmDate || "");
     if (baselineChanged && lastPm && lastPm > bangkokToday()) return setError("วัน PM ล่าสุดต้องไม่เกินวันนี้");
     if (baselineChanged && lastPm && !baselineNote.trim()) return setError("ระบุที่มาของวัน PM ล่าสุด (เช่น เลขใบงานเดิม หรือเอกสารอ้างอิง)");
@@ -73,6 +80,10 @@ export default function EquipmentPmCard({
     setError(null);
     try {
       const plan: Record<string, unknown> = { pmMode };
+      // FB-10: ส่งเฉพาะเมื่อเปลี่ยน — ไม่สร้างรายการแก้ไขเปล่าในคำขออนุมัติ
+      const fsNext = fe > 0 ? fs : 0;
+      if (fe !== (equipment.filterChangeEveryRounds ?? 0)) plan.filterChangeEveryRounds = fe;
+      if (fsNext !== (equipment.filterRoundsSinceChange ?? 0)) plan.filterRoundsSinceChange = fsNext;
       if (pmMode === "PACKAGE") plan.pmPackageRoundsTotal = r;
       if (pmMode === "RENTAL") {
         plan.pmRentalMonths = y;
@@ -133,6 +144,7 @@ export default function EquipmentPmCard({
           ...pmPlanRows(equipment).map(([k, val]) =>
             k === "รอบ PM" ? ([k, <strong key={k}>{val}</strong>] as [string, React.ReactNode]) : ([k, val] as [string, React.ReactNode])
           ),
+          ...(equipment.filterNote ? ([["ไส้กรอง", <span key="f">{equipment.filterNote}</span>]] as [string, React.ReactNode][]) : []),
           ["PM ล่าสุด", <span key="l" className="mono">{fmtDate(equipment.lastPmDate || "— ยังไม่เคยทำ —")}</span>],
           equipment.nextPmDate
             ? [
@@ -220,6 +232,27 @@ export default function EquipmentPmCard({
                 ) : null}
               </>
             )}
+          </Stack>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mt: 2 }}>
+            <NumberInput
+              label="เปลี่ยนไส้กรองทุกกี่รอบ PM"
+              integer
+              value={filterEvery}
+              onValueChange={(t) => setFilterEvery(t)}
+              placeholder="เช่น 2"
+              helperText="เว้นว่าง/0 = ไม่ใช้ · ระบบเตือนในรอบ PM ที่ต้องเปลี่ยน"
+              inputProps={{ "data-testid": "pm-filter-every" }}
+            />
+            {Number(filterEvery || 0) > 0 ? (
+              <NumberInput
+                label="ทำ PM ไปแล้วกี่รอบนับจากเปลี่ยนครั้งล่าสุด"
+                integer
+                value={filterSince}
+                onValueChange={(t) => setFilterSince(t)}
+                helperText="0 = เพิ่งเปลี่ยน · หลังจากนี้ระบบนับให้เองเมื่อปิดใบงาน PM"
+                inputProps={{ "data-testid": "pm-filter-since" }}
+              />
+            ) : null}
           </Stack>
           <Button variant="contained" onClick={save} disabled={busy} sx={{ mt: 2 }}>
             {busy ? "กำลังบันทึก…" : "บันทึกข้อมูล PM"}

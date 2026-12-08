@@ -58,6 +58,7 @@ function EditQuotationInner() {
     discount: (x as any).discount ?? 0,
     externalCustomer: (x as any).externalCustomer ?? false,
     note: x.note,
+    warrantyTerms: x.warrantyTerms ?? "",
   };
 
   const submit = async (values: QuotationFormValues) => {

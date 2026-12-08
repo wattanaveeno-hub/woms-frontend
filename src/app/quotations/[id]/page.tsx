@@ -27,6 +27,7 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import QuotationOpenJobDialog from "@/components/QuotationOpenJobDialog";
 import QuotationAttachments from "@/components/QuotationAttachments";
+import QuotationSalesPanel from "@/components/QuotationSalesPanel";
 import QuotationFinancePanel from "@/components/finance/QuotationFinancePanel";
 import { ApprovalDialog, FinFileButton } from "@/components/finance/FinParts";
 import { financeApi } from "@/lib/financeApi";
@@ -419,6 +420,8 @@ export default function QuotationDetailPage() {
             )}
             {/* MOM-30 — แนบรูป/หลักฐานภายหลังได้ */}
             <QuotationAttachments quotation={x} canAttach={canStatus || canEdit} onChanged={(q) => setX(q)} />
+            {/* FB-07/08 (07/12/69): รูปสินค้า · ลายเซ็นเซลล์ · เปิดคิวจากใบที่ตอบรับ */}
+            <QuotationSalesPanel quotation={x} onChanged={(q) => setX(q)} />
             {(x.revisionHistory ?? []).length ? (
               <Box sx={{ mt: 1 }} data-testid="revision-history">
                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>ฉบับก่อนหน้า (เก็บไว้ไม่แก้ทับ)</Typography>

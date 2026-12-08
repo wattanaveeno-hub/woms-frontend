@@ -364,6 +364,8 @@ function NewJobPageInner() {
               title="เครื่องในงานนี้"
               titlePrefix={<StepBadge n={4} done={pending.length > 0} />}
               jobType={jobType}
+              customerId={live.customerId ?? ""}
+              siteId={live.siteId ?? ""}
               options={options}
               canEdit={has("jobs:create")}
               pending={pending}

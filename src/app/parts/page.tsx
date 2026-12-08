@@ -4,6 +4,7 @@
 // ข้อมูลอะไหล่ (PART-01 / PART-02 / BR-04.1) — ตาราง: รูป · รหัส · ชื่อ (ซ้ำได้) · รุ่นที่ใช้ได้ · ยอดใช้รวม
 // ---------------------------------------------------------------------------
 // ไม่ใช่หน้าคลัง/เบิกจ่าย (หน้านั้นคือ /stock) — ยอดใช้มาจากที่ Admin บันทึกรายเครื่องในใบงาน
+import { WomsSearchBar } from "@/components/woms";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Box from "@mui/material/Box";
@@ -13,7 +14,6 @@ import Dialog from "@mui/material/Dialog";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import AddIcon from "@mui/icons-material/Add";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
@@ -141,12 +141,9 @@ export default function PartsPage() {
       />
       <WomsLinkTabs ariaLabel="อะไหล่" current="/parts" tabs={stockTabs(has)} />
 
-      <TextField
-        label="ค้นหา รหัส / ชื่อ / รุ่น"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        sx={{ mb: 2, maxWidth: 420 }}
-      />
+      <Box sx={{ mb: 2, maxWidth: 420 }}>
+        <WomsSearchBar value={q} onChange={setQ} placeholder="รหัส / ชื่ออะไหล่ / รุ่น" label="ค้นหาอะไหล่" />
+      </Box>
 
       <WomsDataTable
         caption="รายการอะไหล่"

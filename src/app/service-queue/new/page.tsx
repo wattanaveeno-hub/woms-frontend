@@ -9,10 +9,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Button from "@mui/material/Button";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import { ApiError } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 import { WomsPageHeader, WomsPermissionGate } from "@/components/woms";
-import QueueForm from "@/components/serviceQueue/QueueForm";
+import QueueForm, { EMPTY_QUEUE } from "@/components/serviceQueue/QueueForm";
 import { sqApi, type QueueFormValues } from "@/lib/serviceQueueApi";
 import { queueToFormValues } from "@/lib/serviceQueueRules";
 import { WomsLoadingState } from "@/components/woms";
@@ -31,13 +31,58 @@ export default function NewServiceQueuePage() {
   const [initial, setInitial] = useState<QueueFormValues | undefined>(undefined);
   const [fromInfo, setFromInfo] = useState<string | null>(null);
   const [fromLoading, setFromLoading] = useState(true);
+  // FB-07 (07/12/69): เปิดคิวจากใบเสนอราคาที่ตอบรับแล้ว (?quotationId=) — เติมลูกค้า/สาขา/รุ่นเครื่องที่ขาย · ใบละหนึ่งคิว (backend ตรวจ)
+  const [quotationId, setQuotationId] = useState("");
   useEffect(() => {
-    setFromId(new URLSearchParams(window.location.search).get("from") ?? "");
+    const sp = new URLSearchParams(window.location.search);
+    const qid = sp.get("quotationId") ?? "";
+    setQuotationId(qid);
+    setFromId(qid ? "" : sp.get("from") ?? "");
+    if (!qid) return;
+    setFromLoading(true);
+    api
+      .getQuotation(qid)
+      .then(async (q) => {
+        // E2E 08/12/69: เติมผู้ติดต่อ/เบอร์/ที่อยู่จากสาขาในใบเสนอราคา (เดิมเซลล์ต้องพิมพ์ซ้ำทั้งที่สาขามีข้อมูลแล้ว)
+        const site =
+          q.partnerId && q.siteId
+            ? await api
+                .listCustomerSites(q.partnerId)
+                .then((r) => r.items.find((x) => x.id === q.siteId) ?? null)
+                .catch(() => null)
+            : null;
+        const sale = q.lines.filter((l) => l.kind === "MACHINE_SALE");
+        const items = sale.flatMap((l, li) =>
+          Array.from({ length: Math.max(1, Math.min(50, Math.trunc(Number(l.qty) || 1))) }, () => ({
+            machineType: l.machineType ?? "",
+            model: l.model ?? "",
+            serial: "",
+            note: "",
+            ...(l.modelMasterId ? { modelMasterId: l.modelMasterId } : {}),
+            requestGroup: `${q.quotationNo}-${li + 1}`,
+          }))
+        );
+        setInitial({
+          ...EMPTY_QUEUE,
+          jobType: sale.length ? "INSTALL_SALE" : "",
+          jobName: q.customerName,
+          customerId: q.partnerId ?? "",
+          siteId: q.siteId ?? "",
+          address: q.customerAddress || site?.addressFull || site?.address || "",
+          phone: q.customerPhone || site?.phone || "",
+          contactName: site?.contactPerson || "",
+          note: `อ้างอิงใบเสนอราคา ${q.quotationNo}`,
+          items: items.slice(0, 50),
+        });
+        setFromInfo(`เปิดคิวจากใบเสนอราคา ${q.quotationNo} — เติมลูกค้า สาขา และรุ่นเครื่องที่ขายให้แล้ว ตรวจ/เติมผู้ติดต่อและวันที่ต้องการก่อนส่ง`);
+      })
+      .catch((e) => setFromInfo(e instanceof ApiError ? `โหลดใบเสนอราคาไม่สำเร็จ — ${e.message}` : "โหลดใบเสนอราคาไม่สำเร็จ"))
+      .finally(() => setFromLoading(false));
   }, []);
   useEffect(() => {
     if (fromId === null) return;
     if (!fromId) {
-      setFromLoading(false);
+      if (!quotationId) setFromLoading(false);
       return;
     }
     let alive = true;
@@ -54,7 +99,7 @@ export default function NewServiceQueuePage() {
     return () => {
       alive = false;
     };
-  }, [fromId]);
+  }, [fromId, quotationId]);
   const afterCreate = async (id: string) => {
     const warn = await uploadPendingSitePhotos(id, photos);
     if (warn) toast.error(warn);
@@ -76,7 +121,7 @@ export default function NewServiceQueuePage() {
         <WomsLoadingState rows={4} />
       ) : (
       <QueueForm
-        key={initial ? `from-${fromId}` : "blank"}
+        key={initial ? `from-${fromId || quotationId}` : "blank"}
         initial={initial}
         review
         submitLabel="ส่งคำขอคิว"
@@ -101,7 +146,7 @@ export default function NewServiceQueuePage() {
           setBusy(true);
           setError(null);
           try {
-            const q = await sqApi.create(values);
+            const q = await sqApi.create(quotationId ? ({ ...values, quotationId } as typeof values) : values);
             await afterCreate(q.id);
             toast.success(`เปิดคิว ${q.queueNo} แล้ว — รอ Admin จัดช่าง`);
             // FB-12: คิวที่อาจซ้ำ (ประเภทงานเดียวกัน ลูกค้า/สาขา/เครื่องเดียวกัน) — ไม่บล็อก แจ้งให้ตรวจ

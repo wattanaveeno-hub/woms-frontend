@@ -10,6 +10,9 @@ import type { SqStatus } from "@/lib/serviceQueueRules";
 import { queueNoLabel, TIME_PERIOD_LABEL, type TimePeriod } from "@/lib/serviceQueueRules";
 import { typeLabel } from "@/components/serviceQueue/QueueBits";
 import { thaiDayLabel } from "@/lib/date";
+import { queueModelsLabel } from "@/lib/queueCard";
+import MapButton from "@/components/MapButton";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 
 type Group = "answer" | "waiting" | "released";
 
@@ -37,7 +40,26 @@ function when(date: string, time: string, period: string): string {
 }
 
 function place(r: ServiceQueue): string {
-  return [r.jobName, r.siteSubdistrict].filter(Boolean).join(" · ");
+  return r.jobName ?? "";
+}
+
+/** FB-15: หัวการ์ด "PM • IM-45CA ×2 · SRM-45A" */
+function titleOf(r: ServiceQueue): string {
+  const models = queueModelsLabel(r.items);
+  return models ? `${typeLabel(r.jobType)} • ${models}` : typeLabel(r.jobType);
+}
+
+/** FB-15: ที่อยู่ย่อ + ปุ่ม Map (ไม่มีที่อยู่และไม่มีลิงก์ = ไม่แสดง) */
+function AreaLine({ r }: { r: ServiceQueue }) {
+  const area = r.siteArea || r.siteSubdistrict || "";
+  if (!area && !r.mapUrl) return null;
+  return (
+    <div className="tq-area" data-testid="tq-area">
+      <PlaceOutlinedIcon aria-hidden fontSize="small" sx={{ color: "var(--slate)", flex: "none", mt: "2px" }} />
+      <span className="tq-area-text">{area || "เปิดแผนที่เพื่อดูตำแหน่ง"}</span>
+      <MapButton url={r.mapUrl} label={r.jobName || queueNoLabel(r)} size="small" />
+    </div>
+  );
 }
 
 export default function TechQueueList({ rows }: { rows: ServiceQueue[] }) {
@@ -86,9 +108,10 @@ export default function TechQueueList({ rows }: { rows: ServiceQueue[] }) {
                   <span className={`tq-chip ${slot ? "c-info" : "c-open"}`}>{slot ? "รอคุณตอบ" : "ยังไม่มีวันนัด"}</span>
                 </div>
                 <Link href={`/service-queue/${r.id}`} style={{ color: "inherit", textDecoration: "none", display: "block" }}>
-                  <b className="tq-title">{typeLabel(r.jobType)}</b>
+                  <b className="tq-title" data-testid="tq-title">{titleOf(r)}</b>
                   <div className="tq-sub">{place(r)}{r.ownerSaleName ? ` · เซลล์ ${r.ownerSaleName}` : ""}</div>
                 </Link>
+                <AreaLine r={r} />
                 {/* UAT 2026-11-16: วันที่ลูกค้าสะดวก (จากหน้าเปิดคิว) แสดงให้ช่างเห็นเสมอ */}
                 {pref ? (
                   <div className="tq-box" data-testid="tq-preferred">
@@ -122,15 +145,19 @@ export default function TechQueueList({ rows }: { rows: ServiceQueue[] }) {
               const slot = when(r.current?.date ?? "", r.current?.time ?? "", r.current?.period ?? "");
               const href = r.status === "RELEASED" && r.jobId ? `/jobs/${encodeURIComponent(r.jobId)}` : `/service-queue/${r.id}`;
               return (
-                <Link key={r.id} className="tq-row" href={href}>
-                  <span className="tq-main">
-                    <span className="tq-code">{queueNoLabel(r)}{r.jobId ? ` · ${r.jobId}` : ""}</span>
-                    <b>{typeLabel(r.jobType)}</b>
-                    <span className="tq-sub">{place(r)}</span>
-                    <span className="tq-sub small">{slot || "ยังไม่มีวันนัด"}</span>
-                  </span>
-                  {chip ? <span className={`tq-chip ${chip.cls}`}>{chip.label}</span> : null}
-                </Link>
+                // FB-15: ปุ่ม Map อยู่นอกลิงก์ของแถว (ห้ามลิงก์ซ้อนลิงก์)
+                <div key={r.id} className="tq-row tq-row-card">
+                  <Link className="tq-row-link" href={href}>
+                    <span className="tq-main">
+                      <span className="tq-code">{queueNoLabel(r)}{r.jobId ? ` · ${r.jobId}` : ""}</span>
+                      <b>{titleOf(r)}</b>
+                      <span className="tq-sub">{place(r)}</span>
+                      <span className="tq-sub small">{slot || "ยังไม่มีวันนัด"}</span>
+                    </span>
+                    {chip ? <span className={`tq-chip ${chip.cls}`}>{chip.label}</span> : null}
+                  </Link>
+                  <AreaLine r={r} />
+                </div>
               );
             })}
           </div>

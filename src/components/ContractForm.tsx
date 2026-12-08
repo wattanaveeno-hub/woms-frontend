@@ -93,6 +93,14 @@ export default function ContractForm({
   const [customerId, setCustomerId] = useState(initial?.partnerId ?? "");
   const [siteId, setSiteId] = useState(initial?.siteId ?? "");
   const [sitesLoading, setSitesLoading] = useState(false);
+  // FB-12: เซลล์ผู้รับผิดชอบ + ตัวอย่างเลขสัญญา [รหัสลูกค้า]-[สาขา]-[รหัสเซลล์]-[ปี พ.ศ.]
+  const [salesId, setSalesId] = useState(initial?.salesId ?? "");
+  const [salesOptions, setSalesOptions] = useState<{ id: string; name: string; salesCode: string }[]>([]);
+  const [noPreview, setNoPreview] = useState<Awaited<ReturnType<typeof api.contractNumberPreview>> | null>(null);
+  useEffect(() => {
+    if (!isNew) return;
+    api.contractSalesOptions().then((r) => setSalesOptions(r.items)).catch(() => setSalesOptions([]));
+  }, [isNew]);
   // QA BUG-025 — สัญญาสร้างใหม่เป็นร่างเสมอ เว้นแต่ผู้ใช้กด "สร้างและเปิดใช้งานสัญญา" (ปุ่มแยกตาม design)
   const activate = false;
 
@@ -126,6 +134,23 @@ export default function ContractForm({
       cancelled = true;
     };
   }, [customerId]);
+
+  // ตัวอย่างเลขสัญญาอัปเดตตามลูกค้า/สาขา/เครื่อง/เซลล์ (หน่วง 400 ms · ผลเก่าที่มาช้าไม่ทับผลใหม่)
+  const previewSerial = v.serial;
+  useEffect(() => {
+    if (!isNew) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      api
+        .contractNumberPreview({ partnerId: customerId, siteId, serial: previewSerial.trim(), salesId })
+        .then((r) => alive && setNoPreview(r))
+        .catch(() => alive && setNoPreview(null));
+    }, 400);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [isNew, customerId, siteId, previewSerial, salesId]);
 
   const set = <K extends keyof ContractFormValues>(k: K, val: ContractFormValues[K]) =>
     setV((prev) => ({ ...prev, [k]: val }));
@@ -231,7 +256,7 @@ export default function ContractForm({
     }
     // ไม่ใช่สัญญาเช่า → ไม่ส่งข้อกำหนดเพิ่มเติม (backend รับเฉพาะสัญญาเช่า)
     const additionalClauses = isRental ? toClausePayload(clauseTexts) : undefined;
-    if (money.check()) onSubmit({ ...v, partnerId: customerId, siteId, additionalClauses }, act);
+    if (money.check()) onSubmit({ ...v, partnerId: customerId, siteId, additionalClauses, ...(salesId ? { salesId } : {}) }, act);
   };
 
   return (
@@ -302,7 +327,7 @@ export default function ContractForm({
                   id="ct-sitePicker"
                   value={siteId}
                   disabled={!customerId || sitesLoading}
-                  SelectProps={{ displayEmpty: true }}
+                  SelectProps={{ displayEmpty: true, SelectDisplayProps: { "aria-label": "สาขา/จุดติดตั้ง" } as any }}
                   helperText="เลือกสาขาแล้วระบบเติมที่อยู่หน้างานและโซนให้"
                   onChange={(e) => {
                     const id = e.target.value;
@@ -349,6 +374,59 @@ export default function ContractForm({
             </Box>
           </Sec>
 
+          {isNew ? (
+            <Sec title="เซลล์ผู้รับผิดชอบและเลขที่สัญญา">
+              <Box sx={grid}>
+                <Box>
+                  {lab("ct-sales", "เซลล์ผู้รับผิดชอบ")}
+                  <TextField
+                    select
+                    id="ct-sales"
+                    value={salesId}
+                    onChange={(e) => setSalesId(e.target.value)}
+                    SelectProps={{ displayEmpty: true, SelectDisplayProps: { "aria-label": "เซลล์ผู้รับผิดชอบ" } as any }}
+                    error={fieldError?.field === "salesId"}
+                    helperText={
+                      fieldError?.field === "salesId"
+                        ? fieldError.message
+                        : !salesId && noPreview?.sales
+                          ? `ระบบเลือกให้: ${noPreview.sales.name}${noPreview.sales.source === "QUEUE" ? " (เซลล์เจ้าของคิวที่ติดตั้งเครื่อง)" : noPreview.sales.source === "EQUIPMENT" ? " (เซลล์ของเครื่อง)" : noPreview.sales.source === "SITE" ? " (เซลล์ของสาขา)" : " (เซลล์ของลูกค้า)"}`
+                          : "ไม่เลือก = ใช้เซลล์เจ้าของคิวที่ติดตั้งเครื่อง หรือเซลล์ของลูกค้า"
+                    }
+                    inputProps={{ "data-testid": "contract-sales" }}
+                  >
+                    <MenuItem value="">— ให้ระบบเลือกจากคิว/ลูกค้า —</MenuItem>
+                    {salesOptions.map((x) => (
+                      <MenuItem key={x.id} value={x.id}>
+                        {x.name}
+                        {x.salesCode ? ` (${x.salesCode})` : " — ยังไม่มีรหัสเซลล์"}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Box>
+                <Box data-testid="contract-no-preview" aria-live="polite">
+                  {lab("ct-no-preview", "เลขที่สัญญาที่จะได้")}
+                  {noPreview ? (
+                    noPreview.format === "COMPANY" ? (
+                      <Box sx={{ border: 1, borderColor: "divider", borderRadius: 1, px: 1.5, py: 1 }}>
+                        <Typography sx={{ fontFamily: "var(--mono)", fontWeight: 700, fontSize: 16 }}>{noPreview.base}</Typography>
+                        <Typography variant="body2" sx={{ fontSize: 12 }}>
+                          [รหัสลูกค้า]-[สาขา]-[รหัสเซลล์]-[ปี พ.ศ.] · ถ้ามีสัญญาชุดนี้แล้ว ระบบต่อท้าย -02, -03 ให้
+                        </Typography>
+                      </Box>
+                    ) : (
+                      <Alert severity="warning" sx={{ py: 0.5 }} data-testid="contract-no-legacy">
+                        {noPreview.note || "ข้อมูลไม่ครบ"} — ระบบจะใช้เลขรูปแบบเดิม (CT-ปปปป-NNNN)
+                      </Alert>
+                    )
+                  ) : (
+                    <Typography variant="body2">เลือกลูกค้าและสาขาเพื่อดูเลขที่สัญญา</Typography>
+                  )}
+                </Box>
+              </Box>
+            </Sec>
+          ) : null}
+
           <Sec title="เครื่องในสัญญา">
             <Alert severity="info" icon={false}>
               สัญญา 1 ฉบับต่อ 1 เครื่อง · เลือก Serial จากคลังแล้วระบบเติมรุ่นให้ · ยังไม่มีเครื่องจริงเว้น Serial ไว้และระบุรุ่นได้
@@ -362,6 +440,8 @@ export default function ContractForm({
                     value={serialMatch.model || v.model}
                     disabled
                     helperText="รุ่นจากคลังเครื่อง — แก้ที่ข้อมูลเครื่อง"
+                    // a11y: ข้อความช่วยของช่องที่ล็อกต้องอ่านออก (contrast ≥ 4.5:1)
+                    FormHelperTextProps={{ sx: { "&.Mui-disabled": { color: "text.secondary" } } }}
                     inputProps={{ readOnly: true, "data-testid": "contract-model-readonly" }}
                   />
                 ) : (

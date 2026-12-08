@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fmtDate } from "@/lib/date";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, request } from "@/lib/api";
 import type { Quotation } from "@/lib/types";
 
 import { bahtText } from "@/lib/baht";
@@ -24,11 +24,18 @@ export default function QuotationDocumentPage() {
   const [err, setErr] = useState<string | null>(null);
   // QUO-02 / AT-10 — รหัสอะไหล่ใช้ "ลบออก" จากข้อความเท่านั้น เอกสารถึงลูกค้าแสดงชื่ออะไหล่
   const [partCodes, setPartCodes] = useState<Record<string, string>>({});
+  // FB-08: ลายเซ็นเซลล์ (แสดงเมื่อยังใช้ได้กับ Revision/ยอดนี้)
+  const [salesSig, setSalesSig] = useState<{ image: string; userName: string; signedAt: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
       const q = await api.getQuotation(id);
       setX(q);
+      if (q.salesSignValid) {
+        request<{ valid: boolean; image?: string; userName?: string; signedAt?: string }>(`/api/quotations/${encodeURIComponent(id)}/sales-signature`)
+          .then((r) => setSalesSig(r.valid && r.image ? { image: r.image, userName: r.userName ?? "", signedAt: r.signedAt ?? "" } : null))
+          .catch(() => setSalesSig(null));
+      }
       if (q.lines.some((l) => l.partId)) {
         api
           .listParts()
@@ -120,12 +127,34 @@ export default function QuotationDocumentPage() {
         <div className="doc-amount-words">({bahtText(x.total)})</div>
 
         {x.note ? <p className="doc-p"><b>หมายเหตุ:</b> {x.note}</p> : null}
+        {/* FB-08: เงื่อนไขการรับประกัน · รูปสินค้า */}
+        {x.warrantyTerms ? (
+          <div className="doc-p" data-testid="doc-warranty-terms">
+            <b>เงื่อนไขการรับประกัน</b>
+            <div style={{ whiteSpace: "pre-wrap" }}>{x.warrantyTerms}</div>
+          </div>
+        ) : null}
+        {(x.images ?? []).length ? (
+          <div className="doc-images" data-testid="doc-images" style={{ display: "flex", flexWrap: "wrap", gap: 8, margin: "8px 0", breakInside: "avoid" }}>
+            {(x.images ?? []).map((im) => (
+              <figure key={im.id} style={{ margin: 0, width: 150, textAlign: "center" }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={im.image} alt={im.caption || "รูปสินค้า"} style={{ width: "100%", height: 110, objectFit: "contain", border: "1px solid #ddd" }} />
+                {im.caption ? <figcaption style={{ fontSize: "0.8em" }}>{im.caption}</figcaption> : null}
+              </figure>
+            ))}
+          </div>
+        ) : null}
 
         <div className="doc-signs">
-          <div className="doc-sign">
+          <div className="doc-sign" data-testid="doc-sales-sign">
+            {salesSig ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={salesSig.image} alt={`ลายเซ็น ${salesSig.userName}`} style={{ height: 48, maxWidth: 180, objectFit: "contain", display: "block", margin: "0 auto" }} />
+            ) : null}
             <div className="doc-sign-line">ลงชื่อ ........................................</div>
-            <div>( ........................................ )</div>
-            <div>ผู้เสนอราคา</div>
+            <div>( {salesSig ? salesSig.userName : x.createdBy || "........................................"} )</div>
+            <div>ผู้เสนอราคา{salesSig ? ` · ${fmtDate(salesSig.signedAt.slice(0, 10))}` : ""}</div>
           </div>
           <div className="doc-sign">
             <div className="doc-sign-line">ลงชื่อ ........................................</div>

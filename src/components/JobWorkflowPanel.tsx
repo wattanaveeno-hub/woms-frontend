@@ -255,7 +255,15 @@ export default function JobWorkflowPanel({
             เหตุผล: {lastSalesPostpone.reason}
             {lastSalesPostpone.preferredDate ? ` · ลูกค้าต้องการ ${fmtDate(lastSalesPostpone.preferredDate)}${lastSalesPostpone.preferredTime ? ` ${lastSalesPostpone.preferredTime}` : ""}` : ""} · แจ้งเมื่อ {bangkokDateTime(lastSalesPostpone.at)}
           </Typography>
-          {canRequeue || canHold ? (
+          {lastSalesPostpone.queueNo ? (
+            <Typography variant="body2" sx={{ mt: 0.5, fontWeight: 600 }} data-testid="sales-postpone-requeued">
+              ส่งเข้าเช็คคิวใหม่แล้ว ({lastSalesPostpone.queueNo})
+            </Typography>
+          ) : lastSalesPostpone.requeueError ? (
+            <Typography variant="body2" sx={{ mt: 0.5, fontWeight: 600 }} data-testid="sales-postpone-requeue-error">
+              ส่งเข้าเช็คคิวอัตโนมัติไม่ได้: {lastSalesPostpone.requeueError}
+            </Typography>
+          ) : canRequeue || canHold ? (
             <Typography variant="body2" sx={{ mt: 0.5 }}>
               {lastSalesPostpone.kind === "INDEFINITE" ? "ขั้นต่อไป: กด “พักงาน”" : "ขั้นต่อไป: กด “แจ้งเลื่อนงาน” เพื่อส่งกลับเช็คคิวใหม่ (เติมวันที่ลูกค้าต้องการให้แล้ว)"}
             </Typography>
@@ -335,9 +343,11 @@ export default function JobWorkflowPanel({
         open={salesPostponeOpen}
         job={job}
         onClose={() => setSalesPostponeOpen(false)}
-        onDone={(j) => {
+        onDone={(j, out) => {
           setSalesPostponeOpen(false);
-          toast.success("แจ้งเลื่อนงานแล้ว — โพสต์ลงแชทและแจ้ง Admin แล้ว");
+          if (out.queueNo) toast.success(`แจ้งเลื่อนงานแล้ว — ส่งเข้าเช็คคิวใหม่ (${out.queueNo}) และแจ้ง Admin แล้ว`);
+          else if (out.requeueError) toast.error(`บันทึกการแจ้งเลื่อนแล้ว แต่ส่งเข้าเช็คคิวไม่ได้: ${out.requeueError} — Admin ได้รับแจ้งแล้ว`);
+          else toast.success("แจ้งเลื่อนงานแล้ว — โพสต์ลงแชทและแจ้ง Admin แล้ว");
           onChanged(j);
         }}
       />
@@ -427,9 +437,16 @@ export default function JobWorkflowPanel({
                       size="small"
                       variant="contained"
                       disabled={busy}
-                      onClick={() => act(() => api.decideReschedule(job.jobId, r.id, "APPROVED"), "อนุมัติแล้ว — เลื่อนวันนัดให้เรียบร้อย")}
+                      onClick={() =>
+                        act(
+                          () => api.decideReschedule(job.jobId, r.id, "APPROVED"),
+                          r.reason === "POSTPONE" ? "อนุมัติแล้ว — ส่งงานกลับเข้าเช็คคิวใหม่ (รอจัดช่าง) เรียบร้อย" : "อนุมัติแล้ว — เลื่อนวันนัดให้เรียบร้อย"
+                        )
+                      }
+                      data-testid="reschedule-approve"
                     >
-                      อนุมัติ
+                      {/* FB-19: ขอเลื่อนวันนัด = อนุมัติแล้วกลับเข้าเช็คคิวใหม่ · เข้าไม่ทัน/ขอเวลาเพิ่ม = เปลี่ยนเวลาในใบงาน */}
+                      {r.reason === "POSTPONE" ? "อนุมัติ → เช็คคิวใหม่" : "อนุมัติ"}
                     </Button>
                     <Button
                       size="small"

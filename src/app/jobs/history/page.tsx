@@ -1,6 +1,8 @@
 "use client";
 // BR-01 C-3 — ประวัติงานที่ปิดแล้ว/ยกเลิก (อ่านอย่างเดียว) · ขอบเขตข้อมูลตรวจที่ backend (GET /api/jobs/history)
 //   ยังไม่มีตัวกรองช่วงวันที่ (Q-06 รอยืนยัน) · แสดงเป็นการ์ดบนจอเล็ก ตารางบนจอใหญ่
+import { WomsSearchBar } from "@/components/woms";
+import { useDebounced } from "@/lib/useDebounced";
 import { useCallback, useEffect, useState } from "react";
 import DateField from "@/components/DateField";
 import Link from "next/link";
@@ -10,9 +12,7 @@ import Card from "@mui/material/Card";
 import CardActionArea from "@mui/material/CardActionArea";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import SearchIcon from "@mui/icons-material/Search";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { api, ApiError, type JobHistoryItem } from "@/lib/api";
 import { bangkokDateTime, thaiDayLabel, fmtDate } from "@/lib/date";
@@ -24,8 +24,10 @@ const LIMIT = 20;
 export default function JobHistoryPage() {
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  // FB-14: ค้นเมื่อหยุดพิมพ์ 0.4 วินาที (กลับไปหน้า 1 เมื่อคำค้นเปลี่ยน)
+  const query = useDebounced(q.trim(), 400);
+  useEffect(() => setPage(1), [query]);
   // Q-06: ช่วงวันที่จบงาน (วันไทย) — backend ตรวจรูปแบบและช่วง
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -88,15 +90,10 @@ export default function JobHistoryPage() {
         }
       />
       <Stack direction={{ xs: "column", md: "row" }} spacing={1} useFlexGap flexWrap="wrap" alignItems={{ md: "center" }} sx={{ mb: 2 }}>
-        <TextField
-          label="ค้นหา JN / ชื่องาน / ผู้ติดต่อ"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && (setPage(1), setQuery(q.trim()))}
-          onBlur={() => (setPage(1), setQuery(q.trim()))}
-          sx={{ maxWidth: { md: 320 } }}
-          InputProps={{ startAdornment: <SearchIcon fontSize="small" sx={{ color: "text.secondary", mr: 1 }} /> }}
-        />
+        {/* FB-14: ค้นให้เองเมื่อหยุดพิมพ์ (เดิมต้องกด Enter หรือคลิกออก) */}
+        <Box sx={{ flex: { md: "0 1 360px" }, minWidth: 0 }}>
+          <WomsSearchBar value={q} onChange={setQ} placeholder="เลข JN / ชื่องาน / ผู้ติดต่อ" label="ค้นหาประวัติงาน" />
+        </Box>
         <ToggleButtonGroup
           exclusive
           size="small"

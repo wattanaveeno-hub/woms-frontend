@@ -15,7 +15,7 @@ export const tokens = {
   accent: "#1b5e37",
   accentInk: "#14432a",
   accentBg: "#e1f1e4",
-  open: "#b5730a",
+  open: "#965e00", // E2E 08/12/69: เดิม #b5730a ตัวอักษรขาวบนปุ่ม contrast 3.87 < 4.5 (WCAG AA) → 5.39
   openBg: "#fdf3e2",
   closed: "#4f7a52",
   closedBg: "#eef3ec",

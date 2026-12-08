@@ -15,7 +15,7 @@ const BAR: Record<string, string> = {
   neutral: "#1b5e37",
   primary: "#1b5e37",
   success: "#4f7a52",
-  warning: "#b5730a",
+  warning: "#965e00",
   error: "#b3261e",
   info: "#0b6aa2",
   secondary: "#51626f",

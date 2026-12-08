@@ -5,6 +5,7 @@
 // owner decision 30 ต.ค. 69: ค่าเงินของรุ่น = ต้นทุนมาตรฐาน (ค่าอ้างอิงเปรียบเทียบ) — ไม่ใช่ค่าติดตั้ง/ราคาขาย/รายรับ
 //   แสดงเฉพาะผู้มีสิทธิ์ดูต้นทุน (parts:cost_view) · ปุ่ม "อนุมัติต้นทุนมาตรฐาน" (Manager) · "ประวัติต้นทุนมาตรฐาน"
 // P-09: ชื่อรุ่นหน้าตาคล้ายรายการอื่น → แสดงรายชื่อที่คล้าย · Manager ยืนยัน "เป็นคนละรุ่น" ได้ · รายการกลุ่มชื่อคล้ายให้ตรวจ
+import { WomsSearchBar } from "@/components/woms";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { bangkokDateTime } from "@/lib/date";
 import Alert from "@mui/material/Alert";
@@ -454,7 +455,9 @@ function EquipmentModelsPage() {
             </MenuItem>
           ))}
         </TextField>
-        <TextField size="small" label="ค้นหารุ่น/ยี่ห้อ" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Box sx={{ flex: "0 1 320px", minWidth: 200 }}>
+          <WomsSearchBar value={q} onChange={setQ} placeholder="รุ่น / ยี่ห้อ" label="ค้นหารุ่นหรือยี่ห้อ" />
+        </Box>
         <FormControlLabel control={<Switch checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />} label="แสดงที่ปิดใช้งาน" />
       </Stack>
       <WomsDataTable

@@ -21,6 +21,8 @@ import { fmtMoney } from "@/lib/options";
 import { FEATURES } from "@/lib/features";
 import type { Contract, EquipmentDashboard, JobDashboard, JobListItem } from "@/lib/types";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
+import { api, JOB_ISSUE_CATEGORY_LABELS, type JobIssue } from "@/lib/api";
+import type { AppNotification } from "@/lib/types";
 
 type Tone = "red" | "amber" | "blue" | "neutral";
 interface ActionItem {
@@ -51,6 +53,17 @@ function thaiLongDate(ymd: string): string {
   return `${THAI_DAYS[dow]} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`;
 }
 
+/** เวลาไทยแบบสั้นของแจ้งเตือน (วันนี้ = เวลา · วันอื่น = วว/ดด เวลา) */
+function feedTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
+  const g = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  const today = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit" }).format(new Date());
+  const dm = `${g("day")}/${g("month")}`;
+  return `${dm === today ? "วันนี้" : dm} ${g("hour")}:${g("minute")} น.`;
+}
+
 const names = (js: JobListItem[], max = 2) => {
   const head = js.slice(0, max).map((j) => `${j.jobId} ${j.contactName || j.jobName}`);
   return js.length > max ? `${head.join(" · ")} · อีก ${js.length - max} งาน` : head.join(" · ");
@@ -76,6 +89,11 @@ export default function DashboardActionBoard({
   const { user, has } = useAuth();
   const [queue, setQueue] = useState<QueueSummary | null>(null);
   const [payQueue, setPayQueue] = useState<number | null>(null);
+  // FB-20 (Feedback 07/12/69): Admin รับรู้ทุกเหตุการณ์ที่หน้าหลัก — แจ้งเตือนที่ยังต้องดำเนินการ (ยังไม่อ่าน) ล่าสุด
+  const [feed, setFeed] = useState<AppNotification[] | null>(null);
+  // FB-24 (07/12/69): ปัญหาที่แจ้งในใบงานและยังไม่แก้
+  const [issues, setIssues] = useState<{ items: JobIssue[]; total: number } | null>(null);
+  const isQueueAdmin = has("svcqueue:admin");
   const today = bangkokToday();
 
   // MOM-34: ตัวเลขคิว/เงินเข้าอัปเดตเองพร้อมหน้าหลัก
@@ -85,7 +103,10 @@ export default function DashboardActionBoard({
     let alive = true;
     // FE-02: เรียกเฉพาะ endpoint ที่บทบาทมีสิทธิ์ (ไม่ยิงแล้วรอ 403)
     if (FEATURES.serviceQueue && has("svcqueue:view")) sqApi.summary().then((s) => alive && setQueue(s)).catch(() => undefined);
+    if (has("jobs:edit")) api.openJobIssues(10).then((r) => alive && setIssues(r)).catch(() => undefined);
     if (has("payments:verify")) financeApi.queue().then((r) => alive && setPayQueue(r.items.length)).catch(() => undefined);
+    if (has("svcqueue:admin") && has("notifications:view"))
+      api.listNotifications({ actionOnly: true, unreadOnly: true, limit: 8 }).then((r) => alive && setFeed(r.items)).catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -100,7 +121,30 @@ export default function DashboardActionBoard({
     [jobs, today]
   );
 
+  // FB-18: เซลล์แจ้งเลื่อนแบบไม่มีกำหนด รอ Admin พักงาน (เลื่อนไม่นานเข้าเช็คคิวเองแล้ว)
+  const salesHold = useMemo(
+    () => open.filter((j) => {
+      const last = (j.salesPostpones ?? [])[(j.salesPostpones ?? []).length - 1];
+      return !!last && (last.kind === "INDEFINITE" || !!last.requeueError);
+    }),
+    [open]
+  );
+  // FB-13: ใบงานที่ยังจัดเครื่องไม่ครบ
+  const toAllocate = useMemo(() => open.filter((j) => ((j as any).machinesToAllocate ?? 0) > 0), [open]);
+
   const items: ActionItem[] = [];
+  // FB-24 (07/12/69): ช่าง/เซลล์แจ้งปัญหาในใบงาน — อยู่บนสุดจน Admin ปิดเรื่อง
+  if (issues?.total)
+    items.push({
+      key: "job-issues",
+      count: issues.total,
+      title: "แจ้งปัญหาในใบงาน รอ Admin แก้",
+      detail: issues.items.slice(0, 3).map((i) => `${i.jobId} · ${JOB_ISSUE_CATEGORY_LABELS[i.category]} — ${i.detail} (โดย ${i.reportedBy})`).join(" · "),
+      href: issues.total === 1 && issues.items[0] ? `/jobs/${encodeURIComponent(issues.items[0].jobId)}#job-issues` : "/jobs/issues",
+      cta: "ดูปัญหา",
+      tone: "red",
+      primary: true,
+    });
   if (overdue.length)
     items.push({ key: "overdue", count: overdue.length, title: "งานเลยวันนัด ยังไม่ปิด", detail: names(overdue), href: "/jobs?status=OPEN&dateScope=OVERDUE", cta: "ดูงาน", tone: "red" });
   if (queue?.waitAssign)
@@ -109,6 +153,27 @@ export default function DashboardActionBoard({
     items.push({ key: "replied", count: queue.techReplied, title: "ช่างตอบแล้ว รอ Admin รับคิว", detail: "ตรวจวันเวลาที่ช่างรับ แล้วส่งให้เซลล์ยืนยันกับลูกค้า", href: "/service-queue", cta: "รับคิว", tone: "amber", primary: true });
   if (reschedule.length)
     items.push({ key: "resched", count: reschedule.length, title: "ช่างขอเลื่อนนัด", detail: names(reschedule), href: reschedule.length === 1 ? `/jobs/${reschedule[0].jobId}` : "/jobs?status=OPEN", cta: "พิจารณา", tone: "amber" });
+  // FB-21: เซลล์กดตามคิว — Admin ยังไม่ได้ดำเนินการต่อ
+  if (queue?.followUps)
+    items.push({
+      key: "followup",
+      count: queue.followUps,
+      title: "เซลล์ตามคิว",
+      detail: (queue.followUpItems ?? []).slice(0, 3).map((f) => `${f.queueNo} (${f.statusLabel}) โดย ${f.by}${f.note ? ` · ${f.note}` : ""}`).join(" · "),
+      href: queue.followUps === 1 && queue.followUpItems?.[0] ? `/service-queue/${queue.followUpItems[0].id}` : "/service-queue",
+      cta: "ดูคิว",
+      tone: "red",
+      primary: true,
+    });
+  // FB-18 / FB-19: งานที่เลื่อนกลับเข้าเช็คคิวแล้ว รอ Admin จัดช่างใหม่ (นับรวมอยู่ใน "คิวใหม่รอจัดช่าง" ด้วย — แยกที่มาให้เห็น)
+  if (queue?.salesPostponed)
+    items.push({ key: "sales-postponed", count: queue.salesPostponed, title: "เซลล์แจ้งเลื่อน → กลับเข้าเช็คคิวแล้ว", detail: "รอ Admin จัดช่างและวันนัดใหม่", href: "/service-queue", cta: "จัดช่าง", tone: "amber" });
+  if (queue?.techPostponed)
+    items.push({ key: "tech-postponed", count: queue.techPostponed, title: "ช่างขอเลื่อน (อนุมัติแล้ว) → กลับเข้าเช็คคิวแล้ว", detail: "รอ Admin จัดช่างและวันนัดใหม่", href: "/service-queue", cta: "จัดช่าง", tone: "amber" });
+  if (isQueueAdmin && salesHold.length)
+    items.push({ key: "sales-hold", count: salesHold.length, title: "เซลล์แจ้งเลื่อน รอ Admin ตัดสินใจ", detail: names(salesHold), href: salesHold.length === 1 ? `/jobs/${salesHold[0].jobId}` : "/jobs?status=OPEN", cta: "พิจารณา", tone: "amber" });
+  if (isQueueAdmin && toAllocate.length)
+    items.push({ key: "allocate", count: toAllocate.length, title: "ใบงานยังไม่ได้จัดเครื่อง", detail: names(toAllocate), href: toAllocate.length === 1 ? `/jobs/${toAllocate[0].jobId}` : "/jobs?status=OPEN&stage=ALLOCATE", cta: "จัดเครื่อง", tone: "amber" });
   // FB-27 (Feedback 30/11/69): คิวที่อาจซ้ำ — ประเภทงานเดียวกัน ลูกค้า/สาขาเดียวกัน หรือเครื่องเดียวกัน
   if (queue?.duplicates)
     items.push({
@@ -334,6 +399,48 @@ export default function DashboardActionBoard({
           ) : null}
         </Paper>
       </Box>
+      {/* FB-20: ความเคลื่อนไหวที่ Admin ต้องรู้ — แจ้งเตือนที่ยังต้องดำเนินการและยังไม่อ่าน (เซลล์แจ้งเลื่อน · ช่างขอเลื่อน · ตามคิว · รอจัดเครื่อง ฯลฯ) */}
+      {isQueueAdmin && feed && feed.length ? (
+        <Paper variant="outlined" component="section" aria-labelledby="dash-feed-h" data-testid="dash-feed">
+          <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={{ px: 2.5, pt: 2, pb: 1 }}>
+            <Typography id="dash-feed-h" component="h2" sx={{ fontSize: 18, fontWeight: 700, color: "text.primary" }}>
+              ความเคลื่อนไหวล่าสุด
+            </Typography>
+            <Link href="/notifications" style={{ fontSize: 14, fontWeight: 600 }}>
+              ดูทั้งหมด
+            </Link>
+          </Stack>
+          {feed.map((n) => (
+            <Stack
+              key={n.id}
+              direction="row"
+              spacing={1.5}
+              alignItems="center"
+              sx={{ px: 2.5, py: 1.25, borderTop: 1, borderColor: "divider" }}
+              data-testid={`dash-feed-${n.kind}`}
+            >
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{n.title}</Typography>
+                <Typography variant="body2" noWrap title={n.body}>
+                  {n.kindLabel} · {feedTime(n.createdAt)} · {n.body}
+                </Typography>
+              </Box>
+              {n.url ? (
+                <Button
+                  component={Link}
+                  href={n.url}
+                  size="small"
+                  variant="outlined"
+                  sx={{ flex: "none" }}
+                  onClick={() => void api.markNotificationRead(n.id).catch(() => undefined)}
+                >
+                  เปิดดู
+                </Button>
+              ) : null}
+            </Stack>
+          ))}
+        </Paper>
+      ) : null}
     </Box>
   );
 }

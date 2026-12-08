@@ -20,6 +20,7 @@ import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import PhotoLibraryIcon from "@mui/icons-material/PhotoLibrary";
 import TaskAltIcon from "@mui/icons-material/TaskAlt";
 import SignaturePad from "@/components/SignaturePad";
+import OwnSignatureInput from "@/components/OwnSignatureInput";
 import MenuItem from "@mui/material/MenuItem";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import { useAuth } from "@/lib/AuthContext";
@@ -348,6 +349,14 @@ export default function JobCloseForm({ busy, onSubmit, onError, jobId, lines = [
   const actingForTech = pmJob && user?.role !== "tech";
   const [performers, setPerformers] = useState<Record<string, string>>({});
   const performerOf = (id: string) => performers[id] ?? (technicians.length === 1 ? technicians[0].id : "");
+  // FB-10: เครื่องที่ตั้งรอบเปลี่ยนไส้กรอง — รอบที่ถึงกำหนดช่างต้องเลือกเอง (ไม่มีค่าเริ่มต้น · ระบบไม่บันทึกว่าเปลี่ยนแทนช่าง)
+  const [filterPick, setFilterPick] = useState<Record<string, "yes" | "no" | "">>({});
+  const filterInfoOf = (id: string) => {
+    const info = (rowOf(id) ?? allLines.find((x) => x.id === id))?.equipmentInfo;
+    return info && Number(info.filterChangeEveryRounds ?? 0) > 0 ? info : null;
+  };
+  const filterPickOf = (id: string): "yes" | "no" | "" => filterPick[id] ?? (filterInfoOf(id)?.filterChangeDue ? "" : "no");
+  const filterMissing = (id: string) => pmJob && !!filterInfoOf(id) && filterPickOf(id) === "";
   const completeLine = async (lineId: string) => {
     if (!jobId) return;
     setSavingLine(lineId);
@@ -359,7 +368,8 @@ export default function JobCloseForm({ busy, onSubmit, onError, jobId, lines = [
           (lineNotes[lineId] ?? "").trim(),
           installJob ? (installDates[lineId] ?? "") : "",
           pmJob ? serviceDateOf(lineId) : "",
-          actingForTech ? performerOf(lineId) : ""
+          actingForTech ? performerOf(lineId) : "",
+          pmJob && filterInfoOf(lineId) && filterPickOf(lineId) !== "" ? filterPickOf(lineId) === "yes" : undefined
         )
       );
     } catch (e) {
@@ -783,6 +793,31 @@ export default function JobCloseForm({ busy, onSubmit, onError, jobId, lines = [
                       />
                     )
                   ) : null}
+                  {pmJob && !done && filterInfoOf(l.id) ? (
+                    <TextField
+                      select
+                      size="small"
+                      label="ไส้กรอง"
+                      value={filterPickOf(l.id)}
+                      onChange={(ev2) => setFilterPick((p) => ({ ...p, [l.id]: ev2.target.value as "yes" | "no" | "" }))}
+                      required={!!filterInfoOf(l.id)?.filterChangeDue}
+                      error={filterMissing(l.id)}
+                      SelectProps={{ native: true }}
+                      InputLabelProps={{ shrink: true }}
+                      inputProps={{ "data-testid": `filter-changed-${l.id}` }}
+                      helperText={filterInfoOf(l.id)?.filterNote ?? ""}
+                      sx={{ mt: 1.5, mr: 1.5, minWidth: 220 }}
+                    >
+                      {filterInfoOf(l.id)?.filterChangeDue ? <option value="">— ถึงรอบเปลี่ยน: เลือกว่าทำจริงหรือไม่ —</option> : null}
+                      <option value="yes">เปลี่ยนไส้กรองแล้ว</option>
+                      <option value="no">ยังไม่ได้เปลี่ยนไส้กรอง</option>
+                    </TextField>
+                  ) : null}
+                  {pmJob && done && typeof row.filterChanged === "boolean" ? (
+                    <Typography variant="body2" sx={{ mt: 0.5 }}>
+                      ไส้กรอง: {row.filterChanged ? "เปลี่ยนแล้ว" : "ยังไม่ได้เปลี่ยน"}
+                    </Typography>
+                  ) : null}
                   {actingForTech && !done ? (
                     <TextField
                       select
@@ -828,7 +863,7 @@ export default function JobCloseForm({ busy, onSubmit, onError, jobId, lines = [
                         size="small"
                         variant="contained"
                         color="success"
-                        disabled={saving || m.sn || m.work || !(lineNotes[l.id] ?? "").trim() || (installJob && !(installDates[l.id] ?? "")) || (pmJob && !serviceDateOf(l.id)) || (actingForTech && !performerOf(l.id))}
+                        disabled={saving || m.sn || m.work || !(lineNotes[l.id] ?? "").trim() || (installJob && !(installDates[l.id] ?? "")) || (pmJob && !serviceDateOf(l.id)) || (actingForTech && !performerOf(l.id)) || filterMissing(l.id)}
                         onClick={() => completeLine(l.id)}
                         aria-label={`บันทึกเครื่อง ${l.serial} เสร็จ`}
                       >
@@ -937,7 +972,8 @@ export default function JobCloseForm({ busy, onSubmit, onError, jobId, lines = [
         <Typography variant="body2" sx={{ mb: 1 }}>
           ลงนามในนาม <strong>{user?.name ?? "—"}</strong> (บัญชีที่เข้าสู่ระบบ) — ระบบบันทึก User ID เวลา และข้อมูลการปิดงานชุดนี้คู่กับลายเซ็น
         </Typography>
-        <SignaturePad onChange={setTechSignature} hint="ช่างผู้ปิดงานเซ็นในกรอบด้านบน" />
+        {/* FB-01: ช่างใช้ลายเซ็นที่บันทึกไว้ของตนเองได้ (ลายเซ็นลูกค้ายังต้องเซ็นสดเสมอ) */}
+        <OwnSignatureInput onChange={setTechSignature} hint="ช่างผู้ปิดงานเซ็นในกรอบด้านบน" />
         {!techSignature ? <FormHelperText>ต้องลงนามก่อนยืนยันปิดงาน</FormHelperText> : null}
       </Box>
       <TextField

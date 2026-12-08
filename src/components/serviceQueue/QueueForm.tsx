@@ -822,7 +822,7 @@ export default function QueueForm({
             <Box sx={grid}>
               <Box>
                 {lab("queue-customerType", "ประเภทลูกค้า")}
-                <TextField select id="queue-customerType" value={v.customerType} onChange={(e) => set("customerType", e.target.value)} SelectProps={{ displayEmpty: true }}>
+                <TextField select id="queue-customerType" value={v.customerType} onChange={(e) => set("customerType", e.target.value)} SelectProps={{ displayEmpty: true, SelectDisplayProps: { "aria-label": "ประเภทลูกค้า" } as any }}>
                   {CUSTOMER_TYPES.map((o) => (
                     <MenuItem key={o.value} value={o.value}>
                       {o.label}
@@ -840,7 +840,7 @@ export default function QueueForm({
                     onChange={(e) => set("ownerSaleId", e.target.value)}
                     error={!!err("ownerSaleId")}
                     helperText={err("ownerSaleId") ?? "Admin เปิดคิวแทนเซลล์ได้"}
-                    SelectProps={{ displayEmpty: true }}
+                    SelectProps={{ displayEmpty: true, SelectDisplayProps: { "aria-label": "เซลล์เจ้าของงาน" } as any }}
                   >
                     <MenuItem value="">— ไม่ระบุ (Admin ดำเนินการเอง) —</MenuItem>
                     {sales.map((s) => (

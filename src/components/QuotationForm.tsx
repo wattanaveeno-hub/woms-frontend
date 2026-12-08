@@ -37,6 +37,8 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import PartForm from "@/components/PartForm";
 import NumberInput from "@/components/NumberInput";
+import { CustomerSitePicker } from "@/components/JobForm";
+import type { EquipmentModelMaster } from "@/lib/types";
 
 const EMPTY: QuotationFormValues = {
   partnerId: "",
@@ -51,6 +53,7 @@ const EMPTY: QuotationFormValues = {
   discount: 0,
   externalCustomer: false,
   note: "",
+  warrantyTerms: "",
 };
 
 export interface QuotationFormProps {
@@ -60,6 +63,8 @@ export interface QuotationFormProps {
   fieldError?: { field?: string; message: string } | null;
   busy?: boolean;
   onSubmit: (values: QuotationFormValues) => void;
+  /** FB-06: แจ้งค่าที่กรอกทุกครั้งที่เปลี่ยน (หน้าสร้างใบใช้เก็บร่างชั่วคราว — กลับมาทำต่อได้ไม่หาย) */
+  onChangeValues?: (values: QuotationFormValues) => void;
 }
 
 export default function QuotationForm({
@@ -69,6 +74,7 @@ export default function QuotationForm({
   fieldError,
   busy,
   onSubmit,
+  onChangeValues,
 }: QuotationFormProps) {
   const [v, setV] = useState<QuotationFormValues>({
     ...EMPTY,
@@ -78,6 +84,12 @@ export default function QuotationForm({
 
   const set = <K extends keyof QuotationFormValues>(k: K, val: QuotationFormValues[K]) =>
     setV((prev) => ({ ...prev, [k]: val }));
+
+  useEffect(() => {
+    if (!onChangeValues) return;
+    const t = setTimeout(() => onChangeValues(v), 400);
+    return () => clearTimeout(t);
+  }, [v, onChangeValues]);
 
   const money = useMoneyInputs();
   const { has } = useAuth();
@@ -98,6 +110,17 @@ export default function QuotationForm({
       alive = false;
     };
   }, [v.partnerId]);
+
+  // FB-07: รุ่นเครื่องจากข้อมูลหลัก สำหรับรายการ "ขายเครื่อง"
+  const [models, setModels] = useState<EquipmentModelMaster[]>([]);
+  const needModels = v.lines.some((l) => l.kind === "MACHINE_SALE");
+  useEffect(() => {
+    if (!needModels || models.length) return;
+    api
+      .listEquipmentModels()
+      .then((r) => setModels(r.items))
+      .catch(() => setModels([]));
+  }, [needModels, models.length]);
 
   // Round 8 — อะไหล่สำหรับเลือกในรายการ (แสดงชื่อ)
   const [parts, setParts] = useState<Part[]>([]);
@@ -265,6 +288,43 @@ export default function QuotationForm({
           ))}
         </Stack>
       ) : null}
+      {/* FB-07: ขายเครื่อง — เลือกรุ่นจากข้อมูลหลัก (หรือพิมพ์รุ่นเอง) · ส่งต่อเป็นรายการเครื่องตอนเปิดคิว */}
+      {l.kind === "MACHINE_SALE" ? (
+        <Autocomplete
+          freeSolo
+          size="small"
+          options={models}
+          value={l.modelMasterId ? models.find((m) => m.id === l.modelMasterId) ?? l.model ?? "" : l.model ?? ""}
+          getOptionLabel={(m) => (typeof m === "string" ? m : [m.type, m.model].filter(Boolean).join(" · "))}
+          isOptionEqualToValue={(a, b) => (typeof a === "string" || typeof b === "string" ? a === b : a.id === b.id)}
+          onChange={(_, m) => {
+            if (!m) return setLine(i, { modelMasterId: undefined, model: undefined, machineType: undefined });
+            if (typeof m === "string") return setLine(i, { modelMasterId: undefined, model: m, machineType: undefined });
+            setLine(i, { modelMasterId: m.id, model: m.model, machineType: m.type, description: l.description || `${m.type} ${m.model}`.trim() });
+          }}
+          onInputChange={(_, text, reason) => {
+            if (reason === "input") setLine(i, { modelMasterId: undefined, model: text });
+          }}
+          renderInput={(params) => (
+            <TextField {...params} required label="รุ่นเครื่องที่ขาย" error={!!serverLineError(i) && !l.model} inputProps={{ ...params.inputProps, "data-testid": `sale-model-${i}` }} />
+          )}
+          sx={{ minWidth: 240 }}
+        />
+      ) : null}
+      {/* FB-08: Package เช่า — ราคา/หน่วย = ค่าเช่าต่อเดือน · ระยะสัญญา (เดือน) · ไม่สร้างสัญญาเช่าอัตโนมัติ */}
+      {l.kind === "RENTAL_PACKAGE" ? (
+        <NumberInput
+          size="small"
+          integer
+          required
+          label="ระยะสัญญาเช่า (เดือน)"
+          value={l.rentTermMonths ?? ""}
+          onValueChange={(_t, n) => setLine(i, { rentTermMonths: n === null ? undefined : Math.trunc(n) })}
+          inputProps={{ "aria-label": `ระยะสัญญาเช่า รายการที่ ${i + 1}`, "data-testid": `rent-term-${i}` }}
+          helperText="ราคา/หน่วย = ค่าเช่าต่อเดือน"
+          sx={{ width: 190 }}
+        />
+      ) : null}
       {l.kind === "PART" || l.partId ? (
         canParts ? (
           <PartPicker
@@ -299,33 +359,28 @@ export default function QuotationForm({
       ) : null}
 
       <Grid container spacing={2}>
-        <Grid size={{ xs: 12, sm: 6 }}>
-          <Autocomplete
-            options={partners}
-            value={pickedPartner}
-            getOptionLabel={(p) => p.name}
-            isOptionEqualToValue={(a, b) => a.id === b.id}
-            onChange={(_, p) => onPartner(p?.id ?? "")}
-            renderInput={(params) => <TextField {...params} id="quo-partner" label="เลือกคู่ค้า (ลูกค้า)" placeholder="ไม่เลือก = กรอกเอง" />}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, sm: 6 }}>
-          <TextField
-            select
-            {...fe("siteId")}
-            label="สาขา / สถานที่"
-            value={v.siteId ?? ""}
-            onChange={(e) => set("siteId", e.target.value)}
-            disabled={!v.partnerId}
-            helperText={fe("siteId").helperText || (!v.partnerId ? "เลือกลูกค้าจากฐานข้อมูลก่อน" : undefined)}
-          >
-            <MenuItem value="">ไม่ระบุสาขา</MenuItem>
-            {sites.map((st) => (
-              <MenuItem key={st.id} value={st.id}>
-                {[st.branchNo, st.storeName].filter(Boolean).join(" · ") || st.address || st.id}
-              </MenuItem>
-            ))}
-          </TextField>
+        {/* FB-06 (07/12/69): ค้นลูกค้าเดิม · เลือกสาขา · เพิ่มลูกค้าใหม่/สาขาใหม่ได้ทันที (กติกาเดียวกับหน้าเปิดคิว — ไม่สร้างลูกค้าซ้ำ) ข้อมูลที่กรอกไว้ไม่หาย */}
+        <Grid size={12}>
+          {v.externalCustomer ? (
+            <Typography variant="body2" color="text.secondary">ลูกค้าภายนอก — กรอกชื่อ/เบอร์/ที่อยู่ด้านล่างเอง (ไม่ผูกฐานข้อมูลลูกค้า)</Typography>
+          ) : (
+            <CustomerSitePicker
+              customerId={v.partnerId}
+              siteId={v.siteId ?? ""}
+              quickInitial={{ storeName: v.customerName, phone: v.customerPhone, address: v.customerAddress }}
+              onPick={(p, st) =>
+                setV((prev) => ({
+                  ...prev,
+                  partnerId: p?.id ?? "",
+                  siteId: st?.id ?? "",
+                  customerName: p ? billingNameOf(p) : prev.customerName,
+                  customerPhone: p ? st?.phone || p.phone || prev.customerPhone : prev.customerPhone,
+                  customerAddress: p ? st?.addressFull || p.address || prev.customerAddress : prev.customerAddress,
+                }))
+              }
+            />
+          )}
+          {fe("siteId").error ? <Typography color="error" variant="body2">{fe("siteId").helperText}</Typography> : null}
         </Grid>
         <Grid size={{ xs: 6, sm: 3 }}>
           <DateField required {...fe("issueDate")} label="วันที่ออก" value={v.issueDate} onChange={(e) => set("issueDate", e.target.value)} InputLabelProps={{ shrink: true }} />
@@ -456,6 +511,19 @@ export default function QuotationForm({
         </Grid>
         <Grid size={12}>
           <TextField {...fe("note")} label="หมายเหตุ" multiline minRows={3} value={v.note} onChange={(e) => set("note", e.target.value)} />
+        </Grid>
+        {/* FB-08: เงื่อนไขการรับประกัน (แสดงในเอกสารใบเสนอราคา) */}
+        <Grid size={12}>
+          <TextField
+            {...fe("warrantyTerms")}
+            label="เงื่อนไขการรับประกัน"
+            multiline
+            minRows={3}
+            value={v.warrantyTerms ?? ""}
+            onChange={(e) => set("warrantyTerms", e.target.value)}
+            inputProps={{ maxLength: 2000, "data-testid": "quo-warranty-terms" }}
+            helperText={fe("warrantyTerms").helperText || "เช่น รับประกันตัวเครื่อง 1 ปี อะไหล่ 6 เดือน (แสดงในเอกสารที่ส่งลูกค้า)"}
+          />
         </Grid>
       </Grid>
 

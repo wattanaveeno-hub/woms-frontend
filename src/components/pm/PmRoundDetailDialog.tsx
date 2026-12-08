@@ -116,6 +116,7 @@ export default function PmRoundDetailDialog({
               ],
               it.kind === "UNSCHEDULED" && !!it.quotationNo && ["ใบเสนอราคา", <span key="qt" style={mono}>{it.quotationNo}</span>],
               ["หมายเหตุลูกค้า", it.customerNote || "–"],
+              !!it.filterNote && ["ไส้กรอง (รอบถัดไป)", it.filterNote],
               ["เซลล์ผู้รับผิดชอบ", it.sales?.name || "ยังไม่ระบุ"],
               [
                 "ประเภท PM",

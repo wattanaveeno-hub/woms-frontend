@@ -14,7 +14,7 @@ import { WomsFormSection } from "@/components/woms";
 
 export interface SignoffView {
   signoffId: string;
-  kind: "JOB_CLOSE" | "BILL_SUBMIT";
+  kind: "JOB_CLOSE" | "BILL_SUBMIT" | "JOB_REVISION" | "BILL_REVIEW" | "BILL_PAYMENT_APPROVE";
   kindLabel: string;
   refNo: string;
   userId: string;
@@ -35,6 +35,9 @@ function coverageText(s: SignoffView): string {
     const ms = Array.isArray(c.machines) ? c.machines : [];
     return `ใบงาน ${c.jobId} · ${ms.length} เครื่อง${ms.length ? ` (${ms.map((m: any) => m.serial).join(", ")})` : ""}${c.closeNote ? ` · สรุป: ${c.closeNote}` : ""}`;
   }
+  // FB-02/03
+  if (s.kind === "BILL_REVIEW") return `ตรวจชุดวางบิล ${c.billNo} · ยอด ณ เวลาลงชื่อ ${baht(c.grandTotal)} บาท`;
+  if (s.kind === "BILL_PAYMENT_APPROVE") return `อนุมัติจ่ายชุดวางบิล ${c.billNo} · ยอดอนุมัติ ${baht(c.approvedTotal)} บาท`;
   const items = Array.isArray(c.machineItems) && c.machineItems.length ? c.machineItems : Array.isArray(c.items) ? c.items : [];
   const jobs = new Set(items.map((i: any) => i.jobId));
   return `ชุดวางบิล ${c.billNo} · ${jobs.size} ใบงาน · ${items.length} รายการ · ยอดที่เสนอ ${baht(c.grandTotal)} บาท`;
@@ -68,7 +71,7 @@ export default function SignoffList({
       <Stack spacing={1.5}>
         {items.map((s) => {
           const signedTotal = Number(s.coverage?.grandTotal);
-          const changed = s.kind === "BILL_SUBMIT" && currentTotal !== undefined && Number.isFinite(signedTotal) && signedTotal !== currentTotal;
+          const changed = (s.kind === "BILL_SUBMIT" || s.kind === "BILL_REVIEW") && currentTotal !== undefined && Number.isFinite(signedTotal) && signedTotal !== currentTotal;
           return (
             <Box key={s.signoffId} sx={{ border: 1, borderColor: "divider", borderRadius: 1, p: 1.5 }} data-testid="signoff-row">
               <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems={{ sm: "center" }}>

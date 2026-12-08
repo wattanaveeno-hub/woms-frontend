@@ -28,14 +28,9 @@ import { WomsFormSection, WomsPageHeader } from "@/components/woms";
 import { WomsPermissionGate } from "@/components/woms/WomsPermissionGate";
 import NumberInput from "@/components/NumberInput";
 
-const TYPES: DocumentType[] = [
-  "INVOICE",
-  "RECEIPT",
-  "TAX_INVOICE",
-  "DELIVERY_NOTE",
-  "CONTRACT",
-  "WARRANTY_CARD",
-];
+// FB-04 (Customer Feedback 07/12/2569): เอกสารการขายออกใหม่ได้เพียง 2 ประเภท (backend บังคับ)
+//   เอกสารประเภทอื่นที่ออกไว้เดิมยังเปิดดู/พิมพ์ได้จากหน้ารายการ
+const TYPES: DocumentType[] = ["WARRANTY_CARD", "DELIVERY_NOTE"];
 const METHODS: PaymentMethod[] = ["CASH", "TRANSFER", "CHEQUE", "CARD", "CREDIT", "OTHER"];
 
 // ช่องตัวเลขเก็บเป็น string แล้ว parse ตอนบันทึก — เดิมใช้ type=number + Number() จึงรับ 1e5 ได้

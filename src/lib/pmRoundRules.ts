@@ -206,3 +206,38 @@ export const PROPOSE_BLOCK_TEXT: Record<string, string> = {
   HAS_WORK: "",
   STOPPED: "ส่งคิวไม่ได้: หยุดบริการ",
 };
+
+// ---------------------------------------------------------------------------
+// FB-17 (Customer Feedback 07/12/2569): เครื่องที่อยู่ร้าน/สาขาเดียวกัน ในเดือนจัดงานเดียวกัน → เสนอเป็นงานเดียว (คิวเดียว)
+//   backend (POST /api/pm/propose-machines) รับหลายเครื่องอยู่แล้ว และบังคับลูกค้า/สาขาเดียวกัน
+//   ที่นี่: นับเครื่องร้านเดียวกัน (ป้ายในตาราง) + หาเครื่องที่เสนอรวมได้ (ช่างคนนี้เสนอได้ทุกเครื่อง · แบบรอบเดียวกัน)
+// ---------------------------------------------------------------------------
+export interface ShopRow {
+  key: string;
+  siteId: string;
+  roundMonth: string;
+  kind?: string;
+  status?: string;
+}
+
+export function shopKeyOf(r: Pick<ShopRow, "siteId" | "roundMonth">): string {
+  return r.siteId ? `${r.siteId}|${r.roundMonth}` : "";
+}
+
+/** จำนวนเครื่องร้านเดียวกันในเดือนเดียวกัน (ไม่นับรอบที่เสร็จแล้ว) — key = shopKeyOf */
+export function shopCounts(rows: ShopRow[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const r of rows) {
+    const k = shopKeyOf(r);
+    if (!k || r.status === "DONE") continue;
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return m;
+}
+
+/** เครื่องอื่นในร้านเดียวกัน เดือนเดียวกัน แบบรอบเดียวกัน ที่ผู้ใช้คนนี้เสนอคิวได้ (ไม่รวมแถวตัวเอง) */
+export function proposeSiblings<T extends ShopRow>(row: T, rows: T[], canPropose: (r: T) => boolean): T[] {
+  const k = shopKeyOf(row);
+  if (!k) return [];
+  return rows.filter((r) => r.key !== row.key && shopKeyOf(r) === k && (r.kind ?? "SCHEDULED") === (row.kind ?? "SCHEDULED") && canPropose(r));
+}

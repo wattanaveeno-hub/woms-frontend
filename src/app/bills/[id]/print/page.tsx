@@ -14,7 +14,9 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import PrintIcon from "@mui/icons-material/Print";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import { ApiError } from "@/lib/api";
+import { ApiError, request } from "@/lib/api";
+import type { SignoffView } from "@/components/SignoffList";
+import { validReviewSignoffs } from "@/lib/billsApi";
 import { billsApi, jobCostSum, type TechBillV2 } from "@/lib/billsApi";
 import { useAuth } from "@/lib/AuthContext";
 import { useToast } from "@/components/Toast";
@@ -33,6 +35,17 @@ export default function BillPrintPage() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const canReview = has("bill:review");
+  // FB-02/03: ลายเซ็นในระบบ (ผู้ส่ง · ผู้ตรวจ · ผู้อนุมัติจ่าย) แสดงบนใบวางบิล
+  const [sigs, setSigs] = useState<SignoffView[]>([]);
+  useEffect(() => {
+    let alive = true;
+    request<{ items: SignoffView[] }>(`/api/signoffs?refType=tech_bills&refId=${encodeURIComponent(id)}`)
+      .then((r) => alive && setSigs(r.items))
+      .catch(() => alive && setSigs([]));
+    return () => {
+      alive = false;
+    };
+  }, [id, bill?.status]);
 
   const load = useCallback(async () => {
     try {
@@ -193,20 +206,37 @@ export default function BillPrintPage() {
         <div className="doc-amount-words">({bahtText(bill.totals.grandTotal)})</div>
         {bill.note ? <p className="doc-p"><b>หมายเหตุ:</b> {bill.note}</p> : null}
 
-        <div className="doc-signs">
-          <div className="doc-sign">
-            <div className="doc-sign-line">ลงชื่อ ........................................</div>
-            <div>ช่างผู้วางบิล</div>
-          </div>
-          <div className="doc-sign">
-            <div className="doc-sign-line">ลงชื่อ ........................................</div>
-            <div>ผู้อนุมัติ</div>
-          </div>
-          <div className="doc-sign">
-            <div className="doc-sign-line">ลงชื่อ ........................................</div>
-            <div>ฝ่ายบัญชี</div>
-          </div>
-        </div>
+        {(() => {
+          // FB-02/03: ช่องลายเซ็นผู้ตรวจ (ทุกคนที่ลงชื่อยอดนี้) และผู้อนุมัติจ่าย — ใช้ลายเซ็นในระบบถ้ามี · ไม่มี = เส้นให้เซ็นมือ
+          const sigOf = (signoffId?: string) => sigs.find((x) => x.signoffId === signoffId);
+          const submit = (bill.submitSignoffs ?? [])[(bill.submitSignoffs ?? []).length - 1];
+          const reviewers = validReviewSignoffs(bill, bill.totals.grandTotal);
+          const box = (key: string, role: string, name: string, signoffId?: string, at?: string) => {
+            const sg = sigOf(signoffId);
+            return (
+              <div className="doc-sign" key={key}>
+                {sg ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={sg.signature} alt={`ลายเซ็น ${name}`} style={{ height: 40, maxWidth: 160, objectFit: "contain", display: "block", margin: "0 auto" }} />
+                ) : null}
+                <div className="doc-sign-line">{name ? `( ${name} )` : "ลงชื่อ ........................................"}</div>
+                <div>{role}</div>
+                {at ? <div style={{ fontSize: 11 }}>{fmtDate(at.slice(0, 10))}</div> : null}
+              </div>
+            );
+          };
+          return (
+            <div className="doc-signs" data-testid="bill-print-signs">
+              {box("tech", "ช่างผู้วางบิล", submit?.byName ?? "", submit?.signoffId, submit?.signedAt)}
+              {reviewers.length
+                ? reviewers.map((r, i) => box(`rv-${r.signoffId}`, reviewers.length > 1 ? `ผู้ตรวจ ${i + 1}` : "ผู้ตรวจ", r.byName, r.signoffId, r.signedAt))
+                : box("rv", "ผู้ตรวจ", "")}
+              {box("ap", "ผู้อนุมัติ", bill.approvedBy ?? "", undefined, bill.approvedAt)}
+              {box("pay", "ผู้อนุมัติจ่าย", bill.paymentApprovedBy ?? "", bill.paymentApprovalSignoffId, bill.paymentApprovalSignedAt)}
+              {box("acc", "ฝ่ายบัญชี", "")}
+            </div>
+          );
+        })()}
 
         {bill.printCount ? <p className="doc-note">พิมพ์ครั้งที่ {bill.printCount}</p> : null}
       </div>

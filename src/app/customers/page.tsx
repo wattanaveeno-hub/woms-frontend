@@ -17,9 +17,7 @@ import CardActionArea from "@mui/material/CardActionArea";
 import CardContent from "@mui/material/CardContent";
 import CircularProgress from "@mui/material/CircularProgress";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import SearchIcon from "@mui/icons-material/Search";
 import DownloadIcon from "@mui/icons-material/Download";
 import AddIcon from "@mui/icons-material/Add";
 import { api, ApiError, downloadFile } from "@/lib/api";
@@ -140,9 +138,8 @@ export default function CustomersPage() {
     );
   }, [summary, relation, kind, tableQ]);
 
-  const search = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const term = q.trim();
+  const runSearch = async (raw: string) => {
+    const term = raw.trim();
     if (!term) return;
     setBusy(true);
     setError(null);
@@ -155,6 +152,19 @@ export default function CustomersPage() {
       setBusy(false);
     }
   };
+  const search = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runSearch(q);
+  };
+  // FB-14: มาจากหน้าค้นหาทั้งระบบ (/customers?q=...) → ใส่คำค้นและค้นสาขา/SN ให้ทันที
+  useEffect(() => {
+    const initial = (new URLSearchParams(window.location.search).get("q") ?? "").trim();
+    if (!initial) return;
+    setQ(initial);
+    setTableQ(initial);
+    void runSearch(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const empty =
     result && result.counts.customers === 0 && result.counts.sites === 0 && result.counts.equipment === 0;
@@ -375,6 +385,12 @@ export default function CustomersPage() {
         subtitle={summary ? `${summary.totals.customers.toLocaleString("th-TH")} ลูกค้า · ${totalSites.toLocaleString("th-TH")} สาขา/จุดติดตั้ง` : "ฐานข้อมูลลูกค้า"}
         actions={
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            {has("customers:import_equipment") && (
+              // FB-09: นำเข้าลูกค้า สาขา และเครื่องเดิมจากไฟล์เดียว (ตัวนำเข้าเดิมยังอยู่)
+              <Button component={Link} href="/customers/import" variant="contained" startIcon={<DownloadIcon sx={{ transform: "rotate(180deg)" }} />}>
+                นำเข้าลูกค้าและเครื่องเดิม
+              </Button>
+            )}
             <CustomerImport onDone={loadSummary} />
             {has("partners:export") ? (
               <Button
@@ -400,17 +416,18 @@ export default function CustomersPage() {
 
       {/* ค้นหา: พิมพ์แล้วกรองตารางทันที · กด Enter/ปุ่ม = ค้นทั้งระบบ (ชื่อร้าน สาขา Serial) */}
       <Stack direction={{ xs: "column", md: "row" }} gap={1} flexWrap="wrap" useFlexGap alignItems={{ md: "center" }} sx={{ mb: 2 }} component="form" onSubmit={search}>
-        <TextField
-          label="ค้นหาลูกค้า"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setTableQ(e.target.value);
-          }}
-          placeholder="ชื่อ รหัสลูกค้า เบอร์โทร"
-          sx={{ maxWidth: { md: 320 } }}
-          InputProps={{ startAdornment: <SearchIcon fontSize="small" sx={{ color: "text.secondary", mr: 1 }} /> }}
-        />
+        {/* FB-14: ช่องค้นหาแบบเดียวกับทุกหน้า · พิมพ์แล้วกรองตารางทันที · Enter/ปุ่ม = ค้นสาขาและ SN ด้วย */}
+        <Box sx={{ flex: { md: "0 1 420px" }, minWidth: 0 }}>
+          <WomsSearchBar
+            value={q}
+            onChange={(v) => {
+              setQ(v);
+              setTableQ(v);
+            }}
+            placeholder="ชื่อร้าน / รหัสลูกค้า / เบอร์โทร / SN"
+            label="ค้นหาลูกค้า"
+          />
+        </Box>
         <Button
           type="submit"
           variant="outlined"

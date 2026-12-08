@@ -561,6 +561,14 @@ export default function ContractDetailPage() {
         </Alert>
       ) : null}
 
+      {/* FB-12: เซลล์ผู้รับผิดชอบ + เหตุผลที่ใช้เลขรูปแบบเดิม (ถ้ามี) */}
+      {c.salesName || c.contractNoFormat === "LEGACY" ? (
+        <Alert severity={c.contractNoFormat === "LEGACY" ? "warning" : "info"} sx={{ mb: 2 }} data-testid="contract-sales-info">
+          {c.salesName ? `เซลล์ผู้รับผิดชอบ: ${c.salesName}${c.salesCode ? ` (${c.salesCode})` : ""}` : "ยังไม่ระบุเซลล์ผู้รับผิดชอบ"}
+          {c.contractNoFormat === "LEGACY" && c.contractNoNote ? ` · ${c.contractNoNote}` : ""}
+        </Alert>
+      ) : null}
+
       {statusActions}
 
       {/* ENTECH design (ContractDetail.dc.html): การ์ดสรุป 4 ช่อง — ค่าจาก backend (totalAmount/paidAmount/overdueAmount/balance/ตารางงวด) */}

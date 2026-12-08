@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { CustomerInfoCard, JobInfoCard } from "@/components/JobDetailCards";
 import JobEquipmentSection from "@/components/JobEquipmentSection";
 import JobAllocationPanel from "@/components/JobAllocationPanel";
+import JobIssuesPanel from "@/components/JobIssuesPanel";
 import JobDeliveryPanel from "@/components/JobDeliveryPanel";
 import JobPackageChoicePanel from "@/components/JobPackageChoicePanel";
 import JobPhotoStore, { type PhotoCounts } from "@/components/JobPhotoStore";
@@ -375,6 +376,8 @@ export default function JobDetailPage() {
                 onOpenClose={section === "close-form" || section === "closed" ? () => setTab("close") : undefined}
               />
               <JobWorkflowPanel job={job} onChanged={(j) => setJob(j)} />
+              {/* FB-24 (07/12/69): แจ้งปัญหาภายในใบงาน → Admin รับรู้ */}
+              <JobIssuesPanel jobId={job.jobId} jobStatus={job.status} />
               <JobQueuePanel
                 jobId={job.jobId}
                 onChanged={() => void load()}
@@ -397,6 +400,8 @@ export default function JobDetailPage() {
                 mode="edit"
                 title="รายละเอียดเครื่อง"
                 jobType={job.jobType}
+                customerId={job.customerId ?? ""}
+                siteId={job.siteId ?? ""}
                 options={options}
                 // แก้รายการเครื่องได้เฉพาะใบงานที่เปิดอยู่ (backend บังคับอีกชั้นอยู่แล้ว)
                 canEdit={has("jobs:edit") && job.status === "OPEN"}

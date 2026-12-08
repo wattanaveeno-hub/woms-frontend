@@ -22,7 +22,18 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
-export default function PmProposeDialog({ row, onClose, onDone }: { row: PmRoundRow | null; onClose: () => void; onDone: (msg: string) => void }) {
+export default function PmProposeDialog({
+  row,
+  siblings = [],
+  onClose,
+  onDone,
+}: {
+  row: PmRoundRow | null;
+  /** FB-17: เครื่องอื่นร้านเดียวกัน เดือนเดียวกัน ที่เสนอรวมเป็นงานเดียวได้ (ค่าเริ่มต้น = เลือกทั้งหมด) */
+  siblings?: PmRoundRow[];
+  onClose: () => void;
+  onDone: (msg: string) => void;
+}) {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("09:00");
   const [note, setNote] = useState("");
@@ -30,6 +41,11 @@ export default function PmProposeDialog({ row, onClose, onDone }: { row: PmRound
   const [needAck, setNeedAck] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const sibKey = siblings.map((x) => x.equipmentId).join(",");
+  useEffect(() => {
+    setPicked(new Set(sibKey ? sibKey.split(",") : []));
+  }, [row, sibKey]);
   useEffect(() => {
     setDate("");
     setTime("09:00");
@@ -48,14 +64,15 @@ export default function PmProposeDialog({ row, onClose, onDone }: { row: PmRound
     setErr(null);
     try {
       const r = await api.proposePmMachines({
-        equipmentIds: [row.equipmentId],
+        equipmentIds: [row.equipmentId, ...siblings.filter((x) => picked.has(x.equipmentId)).map((x) => x.equipmentId)],
         date,
         time,
         note: note.trim(),
         acknowledgeNoFreeEntitlement: ack,
         ...(row.kind === "UNSCHEDULED" ? { roundKind: "UNSCHEDULED" as const } : {}),
       });
-      onDone(`เสนอวัน PM แล้ว · คิว ${r.queue.queueNo || r.queue.id} รอ Admin รับคิว`);
+      const n = 1 + siblings.filter((x) => picked.has(x.equipmentId)).length;
+      onDone(`เสนอวัน PM แล้ว${n > 1 ? ` (รวม ${n} เครื่องร้านเดียวกันเป็นงานเดียว)` : ""} · คิว ${r.queue.queueNo || r.queue.id} รอ Admin รับคิว`);
     } catch (e) {
       if (e instanceof ApiError && e.code === "PM_ENTITLEMENT_EXHAUSTED") setNeedAck(e.message);
       else setErr(e instanceof ApiError ? e.message : "เสนอวันไม่สำเร็จ");
@@ -79,6 +96,36 @@ export default function PmProposeDialog({ row, onClose, onDone }: { row: PmRound
             <Typography variant="body2">{row.customerNote || "ยังไม่มีหมายเหตุ"}</Typography>
             {row.customerNote ? <Typography variant="body2" sx={{ fontSize: 12, mt: 0.5 }}>ระบบแนบหมายเหตุนี้ไปกับคิวและใบงานให้</Typography> : null}
           </Alert>
+          {siblings.length ? (
+            // FB-17: เครื่องร้านเดียวกันในเดือนนี้ → เสนอเป็นงานเดียว (ช่างไปครั้งเดียว ทำครบทุกเครื่อง)
+            <Alert severity="info" icon={false} data-testid="pm-propose-siblings">
+              <Typography sx={{ fontSize: 14, fontWeight: 700 }}>ร้านนี้มีเครื่องถึงรอบอีก {siblings.length} เครื่อง — รวมเป็นงานเดียว</Typography>
+              <Typography variant="body2" sx={{ fontSize: 13, mb: 0.5 }}>เอาเครื่องที่ยังไม่ทำรอบนี้ออกได้</Typography>
+              <Stack>
+                <FormControlLabel control={<Checkbox checked disabled />} label={`${row.model || "-"} · ${row.serial} (เครื่องที่เลือก)`} />
+                {siblings.map((x) => (
+                  <FormControlLabel
+                    key={x.equipmentId}
+                    control={
+                      <Checkbox
+                        checked={picked.has(x.equipmentId)}
+                        onChange={(e) =>
+                          setPicked((prev) => {
+                            const n = new Set(prev);
+                            if (e.target.checked) n.add(x.equipmentId);
+                            else n.delete(x.equipmentId);
+                            return n;
+                          })
+                        }
+                        inputProps={{ "aria-label": `รวมเครื่อง ${x.serial}` }}
+                      />
+                    }
+                    label={`${x.model || "-"} · ${x.serial}`}
+                  />
+                ))}
+              </Stack>
+            </Alert>
+          ) : null}
           {needAck ? (
             <Alert severity="warning">
               {needAck}

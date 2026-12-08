@@ -2,8 +2,8 @@
 
 // ---------------------------------------------------------------------------
 // MOM-19 (MoM 23/11/69): เซลล์แจ้งเลื่อนงาน 2 แบบ — ระบบบันทึกในใบงาน โพสต์ลงแชทใบงานแท็ก @Admin และแจ้ง Admin
-//   ไม่มีกำหนด → ขอให้ Admin พักงาน · เลื่อนไม่นาน → ขอให้ Admin เช็คคิวใหม่ (ใส่วันที่ลูกค้าต้องการได้)
-//   ไม่เปลี่ยนสถานะใบงานเอง — Admin ตัดสินใจต่อด้วยปุ่มเดิม (พักงาน / แจ้งเลื่อนงาน)
+//   ไม่มีกำหนด → ขอให้ Admin พักงาน (Admin ตัดสินใจ)
+//   FB-18 (07/12/69): เลื่อนไม่นาน → ระบบส่งเข้าเช็คคิวใหม่ทันที (ใส่วันที่ลูกค้าต้องการได้) และแจ้ง Admin
 // ---------------------------------------------------------------------------
 import { useEffect, useState } from "react";
 import Box from "@mui/material/Box";
@@ -24,10 +24,21 @@ import type { Job, SalesPostponeKind } from "@/lib/types";
 
 export const SALES_POSTPONE_LABEL: Record<SalesPostponeKind, string> = {
   INDEFINITE: "เลื่อนแบบไม่มีกำหนด — ขอให้ Admin พักงาน",
-  SHORT: "เลื่อนไม่นาน — ขอให้ Admin เช็คคิวใหม่",
+  SHORT: "เลื่อนไม่นาน — ส่งเข้าเช็คคิวใหม่ทันที",
 };
 
-export default function SalesPostponeDialog({ open, job, onClose, onDone }: { open: boolean; job: Job; onClose: () => void; onDone: (job: Job) => void }) {
+export default function SalesPostponeDialog({
+  open,
+  job,
+  onClose,
+  onDone,
+}: {
+  open: boolean;
+  job: Job;
+  onClose: () => void;
+  /** FB-18: queueNo = ส่งเข้าเช็คคิวแล้ว · requeueError = ส่งไม่ได้ (บันทึกการแจ้งเลื่อนแล้ว) */
+  onDone: (job: Job, outcome: { queueNo?: string; requeueError?: string }) => void;
+}) {
   const [kind, setKind] = useState<SalesPostponeKind | "">("");
   const [reason, setReason] = useState("");
   const [date, setDate] = useState("");
@@ -53,7 +64,7 @@ export default function SalesPostponeDialog({ open, job, onClose, onDone }: { op
         reason: reason.trim(),
         ...(kind === "SHORT" && date ? { preferredDate: date, preferredTime: time } : {}),
       });
-      onDone(r.job);
+      onDone(r.job, { queueNo: r.requeue?.queueNo, requeueError: r.requeueError || undefined });
     } catch (e) {
       setErr(e instanceof ApiError ? { field: e.field, message: e.message } : { message: "แจ้งเลื่อนไม่สำเร็จ" });
     } finally {
@@ -65,7 +76,7 @@ export default function SalesPostponeDialog({ open, job, onClose, onDone }: { op
       <DialogTitle>แจ้งเลื่อนงาน {job.jobId}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          ระบบบันทึกในใบงาน และโพสต์ลงแชทใบงานพร้อมแท็ก Admin · Admin เป็นผู้พักงานหรือส่งกลับเช็คคิวใหม่
+          ระบบบันทึกในใบงาน โพสต์ลงแชทใบงานพร้อมแท็ก Admin และแจ้ง Admin ที่หน้าหลัก · “เลื่อนไม่นาน” ส่งงานกลับเข้าเช็คคิวใหม่ทันที · “ไม่มีกำหนด” Admin เป็นผู้พักงาน
         </Typography>
         <RadioGroup value={kind} onChange={(e) => setKind(e.target.value as SalesPostponeKind)} aria-label="แบบการเลื่อน">
           {(Object.keys(SALES_POSTPONE_LABEL) as SalesPostponeKind[]).map((k) => (
@@ -98,7 +109,7 @@ export default function SalesPostponeDialog({ open, job, onClose, onDone }: { op
               onChange={(e) => setDate(e.target.value)}
               InputLabelProps={{ shrink: true }}
               error={err?.field === "preferredDate"}
-              helperText={err?.field === "preferredDate" ? err.message : "Admin ใช้วันนี้ตอนเช็คคิวใหม่"}
+              helperText={err?.field === "preferredDate" ? err.message : "ใส่ในคิวใหม่ให้ Admin และช่างเห็น"}
               inputProps={{ min: bangkokTodayISO() }}
             />
             <TextField type="time" label="เวลาที่ลูกค้าต้องการ (ไม่บังคับ)" value={time} onChange={(e) => setTime(e.target.value)} InputLabelProps={{ shrink: true }} disabled={!date} />

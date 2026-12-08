@@ -30,27 +30,50 @@ export function WomsSearchBar({
   onChange,
   placeholder = "ค้นหา",
   label = "ค้นหา",
+  autoFocus = false,
+  size = "medium",
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   label?: string;
+  autoFocus?: boolean;
+  /** FB-14: large = ช่องค้นหาหลักของหน้า (สูง 52px ตัวอักษรใหญ่) */
+  size?: "medium" | "large";
 }) {
+  // FB-14 (Feedback 07/12/69) ช่องค้นหาแบบเดียวทั้งระบบ ใช้ง่ายสำหรับผู้ใช้ทุกวัย:
+  //   ตัวอักษรอย่างน้อย 16px (iPhone ไม่ซูมจอเอง) · ไอคอนแว่นขยาย · ปุ่มล้างคำค้นขนาดกดง่าย (40px)
+  //   แป้นมือถือขึ้นปุ่ม "ค้นหา" (enterKeyHint) · Esc = ล้างคำค้น
+  const large = size === "large";
   return (
     <TextField
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      inputProps={{ "aria-label": label }}
+      autoFocus={autoFocus}
+      type="search"
+      inputProps={{ "aria-label": label, enterKeyHint: "search", autoComplete: "off" }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && value) {
+          e.preventDefault();
+          onChange("");
+        }
+      }}
+      sx={{
+        "& .MuiInputBase-root": { minHeight: large ? 52 : 44, bgcolor: "background.paper" },
+        "& input": { fontSize: large ? 18 : 16 },
+        // ซ่อนปุ่ม x ของเบราว์เซอร์ (มีปุ่มล้างของเราแล้ว)
+        "& input::-webkit-search-cancel-button": { display: "none" },
+      }}
       InputProps={{
         startAdornment: (
           <InputAdornment position="start">
-            <SearchIcon fontSize="small" />
+            <SearchIcon fontSize={large ? "medium" : "small"} />
           </InputAdornment>
         ),
         endAdornment: value ? (
           <InputAdornment position="end">
-            <IconButton size="small" aria-label="ล้างคำค้น" onClick={() => onChange("")}>
+            <IconButton aria-label="ล้างคำค้น" onClick={() => onChange("")} sx={{ width: 40, height: 40 }}>
               <ClearIcon fontSize="small" />
             </IconButton>
           </InputAdornment>

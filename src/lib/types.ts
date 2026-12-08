@@ -32,6 +32,8 @@ export interface AuthUser {
   team?: string;
   zones?: string[];
   phone?: string;
+  /** FB-12: รหัสเซลล์ ใช้ในเลขที่สัญญา ("" = ยังไม่ตั้ง) */
+  salesCode?: string;
   dailyCapacity?: number;
   /** D-04: ต้องเปลี่ยนรหัสผ่านก่อนใช้งาน (บัญชีใหม่ / ถูกรีเซ็ต) — ไม่มีค่า = ไม่บังคับ */
   mustChangePassword?: boolean;
@@ -347,6 +349,10 @@ export interface Equipment {
   pmPackageRoundsUsed?: number;
   /** รอบ Package ที่เหลือ (backend คำนวณ) */
   pmPackageRemaining?: number;
+  /** FB-10 เปลี่ยนไส้กรองทุก N รอบ PM (0 = ไม่ใช้) · รอบที่ทำแล้วนับจากเปลี่ยนล่าสุด · ข้อความรอบถัดไป (backend) */
+  filterChangeEveryRounds?: number;
+  filterRoundsSinceChange?: number;
+  filterNote?: string;
   /** D-10: true = มีใบงาน PM ปิดแล้ว วัน PM ล่าสุดแก้จากหน้าเครื่องไม่ได้ (เฉพาะ GET /api/equipment/:id) */
   pmBaselineLocked?: boolean;
   createdAt: string;
@@ -455,7 +461,16 @@ export interface JobEquipmentLine {
     companyWarrantyStart: string;
     companyWarrantyEnd: string;
     installDate: string;
+    /** FB-10 รอบเปลี่ยนไส้กรอง (ณ ตอนนี้ — รอบ PM ถัดไป) */
+    filterChangeEveryRounds?: number;
+    filterRoundsSinceChange?: number;
+    filterChangeDue?: boolean;
+    filterNote?: string;
   } | null;
+  /** FB-10 ช่างระบุตอนบันทึกเครื่องเสร็จ (ไม่มี = ตามแผน) · ผลที่ระบบนับตอนปิดใบงาน */
+  filterChanged?: boolean;
+  filterRoundCounted?: boolean;
+  filterChangeApplied?: boolean;
   // ---- Round 8 (JOB-01 / JOB-03) — backend เติมค่าเริ่มต้นให้แถวเก่าเสมอ ----
   machineType?: MachineType;
   filterUnit?: string;
@@ -737,6 +752,13 @@ export interface Installment {
 export interface Contract {
   id: string;
   contractNo: string;
+  /** FB-12: เซลล์ผู้รับผิดชอบ + รูปแบบเลขสัญญา (สัญญาเดิมไม่มีฟิลด์) */
+  salesId?: string;
+  salesName?: string;
+  salesCode?: string;
+  salesSource?: string;
+  contractNoFormat?: "COMPANY" | "LEGACY";
+  contractNoNote?: string;
   type: ContractType;
   status: ContractStatus;
   /** Round 6 — ลูกค้า/สาขาแบบ id ("" = สัญญาเดิมที่ยังไม่ผูก) */
@@ -832,7 +854,10 @@ export type ContractFormValues = Pick<
   | "installmentCount"
   | "note"
 > &
-  Partial<Pick<Contract, "partnerId" | "siteId" | "quotationId" | "additionalClauses" | "rentUnit" | "rentPerDay" | "periodDays">>;
+  Partial<Pick<Contract, "partnerId" | "siteId" | "quotationId" | "additionalClauses" | "rentUnit" | "rentPerDay" | "periodDays">> & {
+    /** FB-12: เซลล์ผู้รับผิดชอบที่เลือก ("" = ให้ระบบหาจากคิวที่ติดตั้งเครื่อง/ลูกค้า) */
+    salesId?: string;
+  };
 
 // Partner (คู่ค้า) — customers / suppliers.
 export type PartnerType = "CUSTOMER" | "SUPPLIER" | "BOTH";
@@ -895,7 +920,7 @@ export interface QuotationLine {
   /** ส่วนลดของบรรทัดนี้ (บาท) */
   discount?: number;
   // Round 8 — ชนิดรายการ / เครื่อง / อะไหล่ (QUO-02) · serial, partName เติมโดยเซิร์ฟเวอร์
-  kind?: "SERVICE" | "PART" | "PM_PACKAGE" | "OTHER";
+  kind?: "SERVICE" | "PART" | "PM_PACKAGE" | "MACHINE_SALE" | "RENTAL_PACKAGE" | "OTHER";
   equipmentId?: string;
   serial?: string;
   partId?: string;
@@ -907,9 +932,23 @@ export interface QuotationLine {
   pmRounds?: number;
   pmIntervalMonths?: number;
   pmTermMonths?: number;
+  /** FB-07: ขายเครื่อง — รุ่นจากข้อมูลหลัก (modelMasterId) หรือพิมพ์เอง */
+  modelMasterId?: string;
+  model?: string;
+  machineType?: string;
+  /** FB-08: Package เช่า — ระยะสัญญา (เดือน) · unitPrice = ค่าเช่าต่อเดือน */
+  rentTermMonths?: number;
 }
 
 export interface Quotation {
+  /** FB-08 (07/12/69): เงื่อนไขการรับประกัน · รูปสินค้า · ลายเซ็นเซลล์ (ใช้ได้เฉพาะ Revision/ยอดที่ลงนาม) */
+  warrantyTerms?: string;
+  images?: { id: string; image: string; caption: string; addedAt: string }[];
+  salesSignoff?: { signoffId: string; userId: string; userName: string; signedAt: string; revision: number; total: number } | null;
+  salesSignValid?: boolean;
+  /** FB-07: คิวที่เปิดจากใบเสนอราคานี้ */
+  queueId?: string;
+  queueNo?: string;
   /** QT-01 v2: ผูกกับใบงานที่มีอยู่แล้ว (ว่าง = เปิดงานจากใบเสนอราคา) */
   jobLinkedAt?: string;
   id: string;
@@ -992,7 +1031,7 @@ export type QuotationFormValues = Pick<
   | "lines"
   | "vatRate"
   | "note"
-> & { discount?: number; externalCustomer?: boolean; siteId?: string };
+> & { discount?: number; externalCustomer?: boolean; siteId?: string; warrantyTerms?: string };
 
 export interface CalendarEvent {
   jobId: string;
@@ -1653,6 +1692,10 @@ export interface SalesPostpone {
   byId: string;
   by: string;
   at: string;
+  /** FB-18: เลื่อนไม่นาน → ส่งเข้าเช็คคิวใหม่อัตโนมัติ (เลขคิว) หรือเหตุผลที่ส่งไม่ได้ */
+  queueId?: string;
+  queueNo?: string;
+  requeueError?: string;
 }
 
 export interface RescheduleRequest {
@@ -1828,7 +1871,9 @@ export type NotificationKind =
   // FIN-1b (ปิดไว้): Package เปิดสิทธิ์แล้วแต่ยอดเงินยืนยันไม่ครบหลังยกเลิกรายการรับเงิน
   | "FIN_PACKAGE_EXCEPTION"
   // QA 3/12/69: ใบงานติดตั้ง/ส่งเครื่องรอจัดเครื่อง (ถึง Admin คิว)
-  | "JOB_NEEDS_ALLOCATION";
+  | "JOB_NEEDS_ALLOCATION"
+  | "QUEUE_FOLLOW_UP"
+  | "JOB_ISSUE_REPORTED";
 
 export type NotificationSeverity = "INFO" | "WARNING" | "URGENT";
 
@@ -2000,6 +2045,8 @@ export interface TechBill {
   id: string;
   /** FB-20/21 ผู้ดูกดอนุมัติ / อนุมัติจ่ายได้ (ตามรายชื่อผู้อนุมัติที่ตั้งค่า) — มากับ GET /api/bills/:id */
   canApprove?: boolean;
+  /** E2E 08/12/69: SoD เปิด — เหตุผลที่ผู้ใช้นี้อนุมัติบิลนี้ไม่ได้ ("" = อนุมัติได้) */
+  approveBlockedReason?: string;
   canApprovePayment?: boolean;
   paymentApprovedBy?: string;
   paymentApprovedAt?: string;

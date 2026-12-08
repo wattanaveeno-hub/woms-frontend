@@ -2,6 +2,8 @@
 // CR-PM01 (CF v1.1 §12 · AC21–AC23) — Dashboard PM
 //   ข้อมูลและการนับทำที่ backend (GET /api/pm/dashboard · เวลาไทย · บวกเดือนปฏิทิน · ขอบเขตข้อมูลตามสิทธิ์)
 //   การ์ดกดแล้วกรองรายการ · ตัวกรองลูกค้า/สาขา/ค้นหาใช้กับทั้งการ์ดและรายการ
+import { WomsSearchBar } from "@/components/woms";
+import { useDebounced } from "@/lib/useDebounced";
 import { useCallback, useEffect, useState } from "react";
 import { fmtDate } from "@/lib/date";
 import DateField from "@/components/DateField";
@@ -51,7 +53,8 @@ export default function PmDashboardPage() {
   const monthly = usePmMonthlyEnabled();
   const [bucket, setBucket] = useState<string>("");
   const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  // FB-14: ค้นเมื่อหยุดพิมพ์ 0.4 วินาที
+  const query = useDebounced(q.trim(), 400);
   const [customerId, setCustomerId] = useState("");
   const [siteId, setSiteId] = useState("");
   // OD-PM-01 ข้อ 5 (รอบ 6): สถานะสิทธิ์ PM และช่วงวัน PM ถัดไป — backend กรองทั้งการ์ดและรายการชุดเดียวกัน
@@ -156,15 +159,10 @@ export default function PmDashboardPage() {
         </WomsStatGrid>
       ) : null}
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1} useFlexGap flexWrap="wrap" sx={{ my: 2 }}>
-        <TextField
-          size="small"
-          label="ค้นหา SN / ลูกค้า"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && setQuery(q.trim())}
-          onBlur={() => setQuery(q.trim())}
-          sx={{ minWidth: { sm: 320 } }}
-        />
+        {/* FB-14: ค้นให้เองเมื่อหยุดพิมพ์ (เดิมต้องกด Enter หรือคลิกออก) */}
+        <Box sx={{ flex: { sm: "0 1 360px" }, minWidth: 0 }}>
+          <WomsSearchBar value={q} onChange={setQ} placeholder="SN / ชื่อลูกค้า" label="ค้นหา SN หรือลูกค้า" />
+        </Box>
         <TextField
           size="small"
           label="รุ่น"

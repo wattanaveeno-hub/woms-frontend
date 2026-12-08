@@ -10,8 +10,10 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Toolbar from "@mui/material/Toolbar";
 import MenuIcon from "@mui/icons-material/Menu";
+import SearchIcon from "@mui/icons-material/Search";
 import LogoutIcon from "@mui/icons-material/Logout";
 import KeyIcon from "@mui/icons-material/Key";
+import DrawIcon from "@mui/icons-material/Draw";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import UserAvatar from "@/components/UserAvatar";
 import AvatarEditorDialog from "@/components/AvatarEditorDialog";
@@ -84,7 +86,8 @@ export default function Header() {
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const v = q.trim();
-    router.push(v ? `/jobs?status=ALL&q=${encodeURIComponent(v)}` : "/jobs");
+    // FB-14: ค้นทุกหมวดที่มีสิทธิ์ (เดิมพาไปหน้าใบงานอย่างเดียว ทั้งที่ข้อความบอกว่าค้นลูกค้า/SN/เลขสัญญา)
+    router.push(v ? `/search?q=${encodeURIComponent(v)}` : "/search");
   };
 
   return (
@@ -151,6 +154,12 @@ export default function Header() {
           </Box>
         ) : null}
         <Box sx={{ flex: 1 }} />
+        {/* FB-14: มือถือไม่มีช่องค้นหาบนหัวเว็บ — ปุ่มแว่นขยายพาไปหน้าค้นหาทั้งระบบ */}
+        {!tech && has("jobs:view") ? (
+          <IconButton component={Link} href="/search" aria-label="ค้นหาทั้งระบบ" sx={{ display: { xs: "inline-flex", md: "none" }, width: 44, height: 44 }} data-testid="mobile-search">
+            <SearchIcon />
+          </IconButton>
+        ) : null}
         {tech ? (
           // WS-02: ทางกลับระบบหลักบนจอใหญ่ — ปลายทางตามบทบาท
           <Button
@@ -229,6 +238,19 @@ export default function Header() {
               <KeyIcon fontSize="small" />
             </ListItemIcon>
             บัญชีของฉัน &amp; เปลี่ยนรหัสผ่าน
+          </MenuItem>
+          {/* FB-01: ลายเซ็นอิเล็กทรอนิกส์ของตนเอง */}
+          <MenuItem
+            onClick={() => {
+              setMenuEl(null);
+              router.push("/account/signature");
+            }}
+            data-testid="menu-signature"
+          >
+            <ListItemIcon>
+              <DrawIcon fontSize="small" />
+            </ListItemIcon>
+            ลายเซ็นของฉัน
           </MenuItem>
           {/* CHAT-AV01: ตั้งรูปได้เมื่อมีสิทธิ์แชท/ดูผู้ใช้ (ตรงกับ guard ของ backend) */}
           {canUseAvatars ? (

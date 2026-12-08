@@ -59,6 +59,9 @@ export interface ServiceQueue {
   pmItemIds?: string[];
   /** D-15: ตำบล/แขวงของสาขา (หน้ารายละเอียดเท่านั้น) */
   siteSubdistrict?: string;
+  /** FB-15: ที่อยู่ย่อของสาขา (ต. อ. จ.) + ลิงก์แผนที่ — มากับรายการคิว */
+  siteArea?: string;
+  mapUrl?: string;
   /** D-05: เวลาส่งคิวจากร่าง */
   submittedAt?: string;
   id: string;
@@ -91,6 +94,9 @@ export interface ServiceQueue {
   preferredTime: string;
   items: SqItem[];
   ownerSaleId: string;
+  /** FB-21: ประวัติการตามคิวของเซลล์ + เวลาตามล่าสุด */
+  followUps?: { at: string; byId: string; by: string; note: string; status: string }[];
+  lastFollowUpAt?: string;
   ownerSaleName: string;
   createdById: string;
   createdByName: string;
@@ -154,6 +160,12 @@ export interface QueueSummary {
   /** FB-27 คิวที่อาจซ้ำ */
   duplicates?: number;
   duplicateItems?: { id: string; queueNo: string; jobName: string; jobType: string; status: string; duplicateOf: string[] }[];
+  /** FB-21: คิวที่เซลล์ตามแล้ว Admin ยังไม่ได้ดำเนินการต่อ */
+  followUps?: number;
+  followUpItems?: { id: string; queueNo: string; jobName: string; status: string; statusLabel: string; by: string; at: string; note: string }[];
+  /** FB-18/19: งานที่เลื่อนกลับเข้าเช็คคิว (รอจัดช่าง) แยกตามผู้แจ้ง */
+  salesPostponed?: number;
+  techPostponed?: number;
 }
 
 export interface QueueItemInput {
@@ -340,6 +352,9 @@ export const sqApi = {
     return request<{ items: ServiceQueue[]; count: number }>(`/api/service-queue${s ? `?${s}` : ""}`);
   },
   summary: () => request<QueueSummary>("/api/service-queue/summary"),
+  /** FB-21: เซลล์เจ้าของคิวกด "ตามคิว" → แจ้งเตือน Admin คิว (ตามซ้ำได้ทุก 30 นาที) */
+  followUp: (id: string, note = "") =>
+    post<{ queue: ServiceQueue; followUp: { at: string; by: string; note: string }; notifiedAdmins: number }>(`/api/service-queue/${enc(id)}/follow-up`, { note }),
   get: (id: string) =>
     request<{ queue: ServiceQueue; events: SqEvent[]; messages: GroupMessage[]; jobEquipment: JobEquipmentLine[]; conflicts: PeriodConflict[]; techView?: boolean }>(
       `/api/service-queue/${enc(id)}`

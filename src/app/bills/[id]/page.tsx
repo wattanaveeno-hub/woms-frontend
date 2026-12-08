@@ -19,6 +19,7 @@ import { CorrectPaymentDialog, PaymentHistoryList, PaymentSummaryLine } from "@/
 import { newRequestId, paymentsApi, type CorrectionBody, type PaymentRecord } from "@/lib/paymentsApi";
 import { EvidencePreview } from "@/components/BillEvidenceInput";
 import { useSignOff } from "@/components/SignOffDialog";
+import { validReviewSignoffs } from "@/lib/billsApi";
 import SignoffList from "@/components/SignoffList";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -154,8 +155,20 @@ export default function BillDetailPage() {
       }))
     )
       return;
-    if (status === "PAYMENT_PENDING" && !(await dialog.confirm({ title: `อนุมัติจ่ายเงินบิล ${bill.billNo}?`, message: `ยอด ${baht(bill.approvedTotal ?? bill.totals.grandTotal)} บาท · ${bill.technicianName} — หลังอนุมัติ บิลเข้าสู่ "รอจ่ายเงิน"`, confirmLabel: "อนุมัติจ่ายเงิน" })))
+    if (status === "PAYMENT_PENDING") {
+      // FB-03: ผู้อนุมัติจ่ายลงนาม (แทนการกดยืนยันอย่างเดียว)
+      const approverSignature = await signOff.sign({
+        title: `ลงนามอนุมัติจ่ายเงินบิล ${bill.billNo}`,
+        summary: (
+          <Typography variant="body2">
+            ยอด <strong>{baht(bill.approvedTotal ?? bill.totals.grandTotal)}</strong> บาท · {bill.technicianName} — หลังอนุมัติ บิลเข้าสู่ “รอจ่ายเงิน”
+          </Typography>
+        ),
+      });
+      if (!approverSignature) return;
+      await run(() => billsApi.setStatus(id, status, note, undefined, { approverSignature }), "ลงนามอนุมัติจ่ายแล้ว");
       return;
+    }
     if (status === "PAYMENT_APPROVAL" && !(await dialog.confirm({ title: `ส่งบิล ${bill.billNo} ขออนุมัติจ่ายเงิน?`, message: "ผู้อนุมัติจ่ายเงิน (CEO) จะเห็นบิลนี้ในรายการรออนุมัติ", confirmLabel: "ส่งขออนุมัติ" })))
       return;
     if (status === "SUBMITTED") {
@@ -174,6 +187,21 @@ export default function BillDetailPage() {
       return;
     }
     await run(() => billsApi.setStatus(id, status, note), "อัปเดตสถานะแล้ว");
+  };
+
+  // FB-02: ผู้ตรวจลงชื่อตรวจ (หลายคนได้ ไม่บังคับลำดับ) — ลายเซ็นรับรองยอด ณ เวลาลงชื่อ
+  const reviewSign = async () => {
+    if (!bill) return;
+    const signature = await signOff.sign({
+      title: `ลงชื่อตรวจบิล ${bill.billNo}`,
+      summary: (
+        <Typography variant="body2">
+          {bill.technicianName} · ยอดรวม <strong>{baht(bill.totals.grandTotal)}</strong> บาท — ถ้าปรับยอดหลังลงชื่อ ต้องลงชื่อตรวจใหม่
+        </Typography>
+      ),
+    });
+    if (!signature) return;
+    await run(() => billsApi.reviewSign(id, signature), "ลงชื่อตรวจแล้ว");
   };
 
   // BR-06/07 — บันทึกการจ่ายทีละรายการ · requestId คงที่ต่อการเปิดกล่อง (กดซ้ำ/เน็ตหลุดแล้วลองใหม่ = ไม่บันทึกซ้ำ)
@@ -255,7 +283,23 @@ export default function BillDetailPage() {
     if (s === "SUBMITTED" || s === "UNDER_REVIEW") btn("hold", "พักรอข้อมูล", () => act("ON_HOLD"));
     if (s === "SUBMITTED" || s === "UNDER_REVIEW" || s === "ON_HOLD") btn("return", "ส่งกลับให้แก้ไข", () => act("RETURNED"));
   }
-  if (canApprove && !isOwner && (s === "SUBMITTED" || s === "UNDER_REVIEW")) btn("approve", "อนุมัติ", () => act("APPROVED"), "contained");
+  // FB-02: ลงชื่อตรวจ (ผู้ตรวจที่ยังไม่ได้ลงชื่อยอดนี้) · อนุมัติต้องมีผู้ลงชื่อตรวจอย่างน้อย 1 คน
+  const reviewers = validReviewSignoffs(bill, bill.totals.grandTotal);
+  const iSigned = reviewers.some((r) => r.byId === user?.id);
+  if (canReview && !isOwner && !iSigned && (s === "SUBMITTED" || s === "UNDER_REVIEW" || s === "ON_HOLD")) btn("review-sign", "ลงชื่อตรวจ", reviewSign, "contained");
+  if (canApprove && !isOwner && (s === "SUBMITTED" || s === "UNDER_REVIEW"))
+    actions.push(
+      <Button
+        key="approve"
+        variant="contained"
+        disabled={busy || reviewers.length === 0 || !!bill.approveBlockedReason}
+        onClick={() => act("APPROVED")}
+        title={bill.approveBlockedReason || (reviewers.length === 0 ? "ต้องมีผู้ตรวจลงชื่อตรวจอย่างน้อย 1 คนก่อนอนุมัติ" : undefined)}
+        data-testid="bill-approve"
+      >
+        {bill.approveBlockedReason ? "อนุมัติ (ต้องเป็นผู้อนุมัติคนอื่น)" : reviewers.length === 0 ? "อนุมัติ (รอผู้ตรวจลงชื่อ)" : "อนุมัติ"}
+      </Button>
+    );
   if (canReview && s === "APPROVED")
     actions.push(
       <Button key="print" component={Link} href={`/bills/${id}/print`} variant="contained" startIcon={<PrintIcon />}>
@@ -271,8 +315,10 @@ export default function BillDetailPage() {
     );
   // FB-21: ออกใบวางบิลแล้ว → ส่งขออนุมัติจ่าย → ผู้อนุมัติจ่าย (CEO) อนุมัติ → รอจ่ายเงิน
   if (canReview && s === "PRINTED") btn("ask-pay", "ส่งขออนุมัติจ่ายเงิน", () => act("PAYMENT_APPROVAL"), "contained");
-  if (bill.canApprovePayment && s === "PAYMENT_APPROVAL") {
-    btn("approve-pay", "อนุมัติจ่ายเงิน", () => act("PAYMENT_PENDING"), "contained");
+  // FB-03: ผู้ตรวจบิลนี้อนุมัติจ่ายไม่ได้ (backend บังคับเหมือนกัน)
+  const reviewedThis = (bill.reviewSignoffs ?? []).some((r) => r.byId === user?.id) || (bill as any).reviewedById === user?.id;
+  if (bill.canApprovePayment && s === "PAYMENT_APPROVAL" && !reviewedThis) {
+    btn("approve-pay", "ลงนามอนุมัติจ่ายเงิน", () => act("PAYMENT_PENDING"), "contained");
     btn("reject-pay", "ไม่อนุมัติจ่าย", () => act("PRINTED"), "text");
   }
   if (canReview && s === "PAYMENT_PENDING") btn("pay", "บันทึกการจ่าย (จ่ายบางส่วนได้)", openPay, "contained");
@@ -635,6 +681,24 @@ export default function BillDetailPage() {
       ) : null}
 
       {machine ? <BillAdjustDialog bill={bill} open={adjustOpen} busy={busy} onClose={() => setAdjustOpen(false)} onSubmit={adjust} /> : null}
+      {/* FB-02/03: สรุปผู้ตรวจที่ลงชื่อ (นับเฉพาะรอบนี้และยอดปัจจุบัน) · ผู้อนุมัติจ่ายที่ลงนาม */}
+      {bill.status !== "DRAFT" ? (
+        <Alert
+          severity={validReviewSignoffs(bill, bill.totals.grandTotal).length ? "success" : "info"}
+          sx={{ mb: 2 }}
+          data-testid="bill-reviewers"
+        >
+          {validReviewSignoffs(bill, bill.totals.grandTotal).length
+            ? `ผู้ตรวจที่ลงชื่อแล้ว: ${validReviewSignoffs(bill, bill.totals.grandTotal)
+                .map((r) => `${r.byName} (${bangkokDateTime(r.signedAt)})`)
+                .join(" · ")}`
+            : "ยังไม่มีผู้ตรวจลงชื่อสำหรับยอดนี้ — ต้องมีอย่างน้อย 1 คนก่อนอนุมัติ"}
+          {(bill.reviewSignoffs ?? []).length > validReviewSignoffs(bill, bill.totals.grandTotal).length
+            ? " · มีลายเซ็นเดิมที่ไม่นับแล้ว (ยอดถูกปรับหรือส่งใหม่)"
+            : ""}
+          {bill.paymentApprovalSignedAt ? ` · อนุมัติจ่ายโดย ${bill.paymentApprovedBy ?? ""} (ลงนาม ${bangkokDateTime(bill.paymentApprovalSignedAt)})` : ""}
+        </Alert>
+      ) : null}
       <SignoffList refType="tech_bills" refId={bill.id} currentTotal={bill.totals.grandTotal} />
       {signOff.element}
       <BillPaymentDialog bill={bill} open={payOpen} busy={busy} onClose={() => setPayOpen(false)} onSubmit={pay} />

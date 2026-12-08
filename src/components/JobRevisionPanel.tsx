@@ -33,6 +33,7 @@ import { partsApi, type JobLineParts } from "@/lib/partsApi";
 import { useAuth } from "@/lib/AuthContext";
 import { useToast } from "@/components/Toast";
 import SignaturePad from "@/components/SignaturePad";
+import OwnSignatureInput from "@/components/OwnSignatureInput";
 import { WomsFormSection } from "@/components/woms";
 import { bangkokDateTime } from "@/lib/date";
 import { isInstallType } from "@/lib/installType";
@@ -729,7 +730,7 @@ export default function JobRevisionPanel({ job, lines, technicianNames, onChange
               ) : (
                 <>
                   <Alert severity="info">ลงนามในนาม <strong>{user?.name}</strong> (บัญชีที่เข้าสู่ระบบ) ยืนยันข้อมูลฉบับแก้ไขนี้</Alert>
-                  <SignaturePad onChange={setSignature} hint="ช่างผู้รับผิดชอบเซ็นในกรอบด้านบน" />
+                  <OwnSignatureInput onChange={setSignature} hint="ช่างผู้รับผิดชอบเซ็นในกรอบด้านบน" />
                 </>
               )}
               {resignError ? <Alert severity="error" data-testid="resign-error">{resignError}</Alert> : null}

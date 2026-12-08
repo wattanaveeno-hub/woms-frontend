@@ -9,7 +9,7 @@
   --line-strong: #cdd6dd;
   --accent: #1b5e37;
   --accent-ink: #14432a;
-  --open: #b5730a;
+  --open: #965e00;
   --open-bg: #fdf3e2;
   --closed: #4f7a52;
   --closed-bg: #eef3ec;
@@ -698,8 +698,10 @@ a.kpi-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 .doc-signs {
   display: flex; justify-content: space-between; gap: 24px;
   margin-top: 40px; text-align: center;
+  /* FB-02/03: ผู้ตรวจหลายคน + ผู้อนุมัติจ่าย → ช่องลายเซ็นขึ้นบรรทัดใหม่เมื่อเกินความกว้าง (เอกสารเดิม 2–3 ช่องไม่เปลี่ยน) */
+  flex-wrap: wrap; row-gap: 28px;
 }
-.doc-sign { flex: 1; }
+.doc-sign { flex: 1; min-width: 130px; }
 .doc-sign-line { margin-bottom: 6px; }
 .doc-sign > div { margin-top: 6px; }
 
@@ -949,6 +951,13 @@ a.kpi-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 .tq-row { display: flex; gap: var(--sp-3); align-items: flex-start; padding: var(--sp-3) var(--sp-4); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 12px; color: var(--ink); box-shadow: var(--shadow); text-decoration: none; }
 .tq-row:hover { background: var(--hover-soft); text-decoration: none; }
 .tq-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* FB-15: ที่อยู่ย่อ + ปุ่ม Map ในการ์ดคิวช่าง */
+.tq-area { display: flex; align-items: center; gap: var(--sp-2); font-size: 14px; color: var(--ink); }
+.tq-area-text { flex: 1; min-width: 0; line-height: 1.4; }
+.tq-row-card { flex-direction: column; align-items: stretch; gap: var(--sp-2); }
+.tq-row-card:hover { background: var(--surface); }
+.tq-row-link { display: flex; gap: var(--sp-3); align-items: flex-start; color: inherit; text-decoration: none; }
+.tq-row-link:hover { text-decoration: none; }
 .tq-chip { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
 .tq-chip.c-open { background: var(--open-bg); color: #8a5606; }
 .tq-chip.c-done { background: var(--closed-bg); color: #3d6340; }

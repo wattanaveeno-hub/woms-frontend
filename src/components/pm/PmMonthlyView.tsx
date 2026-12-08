@@ -49,6 +49,8 @@ import {
 import PmRoundDetailDialog from "@/components/pm/PmRoundDetailDialog";
 import PmReassignDialog from "@/components/pm/PmReassignDialog";
 import PmProposeDialog from "@/components/pm/PmProposeDialog";
+import MapButton from "@/components/MapButton";
+import { proposeSiblings, shopCounts, shopKeyOf } from "@/lib/pmRoundRules";
 import PmNoteDialog from "@/components/pm/PmNoteDialog";
 import PmEarlyDialog from "@/components/pm/PmEarlyDialog";
 import Box from "@mui/material/Box";
@@ -85,12 +87,18 @@ export default function PmMonthlyView() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const fbTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // DEF-FB16-01: พิมพ์ค้นหาระหว่างที่หน้ายังโหลดครั้งแรก → ผลของคำขอเก่าที่มาช้าทับผลใหม่ / ค้างที่ skeleton
+  //   ใช้เลขลำดับคำขอ — รับเฉพาะผลของคำขอล่าสุด
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const my = ++loadSeq.current;
     setErr(null);
     try {
       // mockup v1.2: ช่องค้นหาอยู่ในภาพรวมเท่านั้น
-      setData(await api.pmRounds({ view: f.view, period: f.period, technicianId: f.technicianId, q: f.view === "overview" ? f.q : "" }));
+      const r = await api.pmRounds({ view: f.view, period: f.period, technicianId: f.technicianId, q: f.view === "overview" ? f.q : "" });
+      if (my === loadSeq.current) setData(r);
     } catch (e) {
+      if (my !== loadSeq.current) return;
       setErr(e instanceof ApiError ? e.message : "โหลดตาราง PM ไม่สำเร็จ");
       setData(null);
     }
@@ -123,6 +131,9 @@ export default function PmMonthlyView() {
   // PM-22: backend ตัดสินว่าเสนอคิวได้หรือไม่ (ช่างของรอบที่ยืนยันแล้ว · ไม่มีคิว/JN · ถึงรอบ) — ตรวจซ้ำตอนส่ง
   const canPropose = (r: PmRoundRow) => has("svcqueue:respond") && !!r.canPropose;
   const canRequestEarly = !!data?.canRequestEarly;
+  // FB-17: จำนวนเครื่องร้านเดียวกัน เดือนเดียวกัน (ป้าย "ร้านนี้ n เครื่อง")
+  const sameShop = shopCounts(data?.items ?? []);
+  const shopCount = (r: PmRoundRow) => sameShop.get(shopKeyOf(r)) ?? 0;
   // ป้ายใต้สถานะ (mockup v1.2): ดึงมาก่อนรอบ · ขั้นของคิว · นัดแล้ว · เปิดงานแล้ว · รอช่างเสนอคิว/รอระบุช่าง
   const tagOf = (r: PmRoundRow) => (r.status !== "DONE" && r.earlyMode ? "ดึงมาก่อนรอบ" : "");
   const queueLabelOf = (r: PmRoundRow) => {
@@ -240,6 +251,11 @@ export default function PmMonthlyView() {
         sx={{ flex: "1 1 auto", minWidth: 0, fontSize: 13, color: r.customerNote ? "text.primary" : "text.secondary", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}
       >
         {r.customerNote || "–"}
+        {r.status !== "DONE" && r.filterChangeDue ? (
+          <Box component="span" data-testid={`pm-filter-due-${r.serial}`} sx={{ display: "block", color: "warning.dark", fontWeight: 600 }}>
+            {r.filterNote || "รอบนี้ต้องเปลี่ยนไส้กรอง"}
+          </Box>
+        ) : null}
       </Typography>
     </Stack>
   );
@@ -286,6 +302,26 @@ export default function PmMonthlyView() {
       {r.customerName || "-"}
     </MuiLink>
   );
+  // FB-16: ที่อยู่ย่อ + ปุ่ม Map · FB-17: ป้ายเครื่องร้านเดียวกันในเดือนนี้
+  const areaLine = (r: PmRoundRow) => (
+    <>
+      {r.siteArea || r.mapUrl ? (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 0.5, flexWrap: "wrap" }} data-testid="pm-area">
+          {r.siteArea ? (
+            <Typography variant="body2" sx={{ fontSize: 13 }}>
+              {r.siteArea}
+            </Typography>
+          ) : null}
+          <MapButton url={r.mapUrl} label={r.siteLabel || r.customerName} size="small" />
+        </Box>
+      ) : null}
+      {shopCount(r) > 1 ? (
+        <Box component="span" sx={{ display: "inline-block", mt: 0.5, px: 1, py: 0.25, borderRadius: "4px", bgcolor: "info.light", color: "info.dark", fontSize: 12, fontWeight: 700 }} data-testid="pm-same-shop">
+          ร้านนี้ {shopCount(r)} เครื่องเดือนนี้ — เสนอรวมเป็นงานเดียวได้
+        </Box>
+      ) : null}
+    </>
+  );
   const salesChip = (r: PmRoundRow) =>
     r.sales ? (
       <Box component="span" sx={{ display: "inline-block", px: 1, py: 0.25, borderRadius: "4px", bgcolor: "neutral.light", color: "neutral.dark", fontSize: 12, fontWeight: 700 }}>
@@ -305,6 +341,7 @@ export default function PmMonthlyView() {
         <>
           {shopLink(r)}
           <Typography variant="body2">{r.siteLabel || "-"}</Typography>
+          {areaLine(r)}
         </>
       ),
     },
@@ -345,6 +382,7 @@ export default function PmMonthlyView() {
       <Box sx={{ minWidth: 0 }}>
         {shopLink(r)}
         <Typography variant="body2">{r.siteLabel || "-"}</Typography>
+        {areaLine(r)}
       </Box>
       <Box sx={{ textAlign: "right" }}>
         <Typography sx={{ fontSize: 14, fontWeight: 600, color: "text.primary" }}>{r.model || "-"}</Typography>
@@ -521,6 +559,7 @@ export default function PmMonthlyView() {
       <PmReassignDialog row={editing} technicians={data?.technicians ?? []} onClose={() => setEditing(null)} onDone={onReassigned} />
       <PmProposeDialog
         row={proposing}
+        siblings={proposing ? proposeSiblings(proposing, data?.items ?? [], canPropose) : []}
         onClose={() => setProposing(null)}
         onDone={(msg) => {
           setProposing(null);

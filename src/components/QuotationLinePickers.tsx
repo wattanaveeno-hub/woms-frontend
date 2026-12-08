@@ -19,7 +19,7 @@ export function LineKindSelect({
   label,
 }: {
   value: string;
-  onChange: (v: "" | "SERVICE" | "PART" | "PM_PACKAGE" | "OTHER") => void;
+  onChange: (v: "" | "SERVICE" | "PART" | "PM_PACKAGE" | "MACHINE_SALE" | "RENTAL_PACKAGE" | "OTHER") => void;
   label: string;
 }) {
   return (
@@ -28,7 +28,7 @@ export function LineKindSelect({
       size="small"
       label="ชนิด"
       value={value}
-      onChange={(e) => onChange(e.target.value as "" | "SERVICE" | "PART" | "PM_PACKAGE" | "OTHER")}
+      onChange={(e) => onChange(e.target.value as "" | "SERVICE" | "PART" | "PM_PACKAGE" | "MACHINE_SALE" | "RENTAL_PACKAGE" | "OTHER")}
       inputProps={{ "aria-label": label }}
       sx={{ minWidth: 130 }}
     >

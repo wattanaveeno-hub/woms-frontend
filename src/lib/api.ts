@@ -280,6 +280,36 @@ export interface CaretakerSuggestion {
   reason: string;
 }
 /** CR-EQ01: รายการเครื่องที่ต้องการ (ไม่ใช่เครื่องจริง) + การจองที่ active */
+export interface MySignature {
+  hasSignature: boolean;
+  version: number;
+  image?: string;
+  source?: "DRAWN" | "UPLOAD";
+  updatedAt?: string;
+}
+export type JobIssueCategory = "EQUIPMENT" | "PARTS" | "SITE" | "CUSTOMER" | "SAFETY" | "OTHER";
+export const JOB_ISSUE_CATEGORY_LABELS: Record<JobIssueCategory, string> = {
+  EQUIPMENT: "เครื่องมีปัญหา / ไม่ตรงกับใบงาน",
+  PARTS: "อะไหล่ / อุปกรณ์ไม่พอ",
+  SITE: "หน้างาน / สถานที่เข้าไม่ได้",
+  CUSTOMER: "ลูกค้า / การนัดหมาย",
+  SAFETY: "ความปลอดภัย",
+  OTHER: "อื่น ๆ",
+};
+export interface JobIssue {
+  id: string;
+  jobId: string;
+  category: JobIssueCategory;
+  detail: string;
+  status: "OPEN" | "RESOLVED";
+  reportedById: string;
+  reportedBy: string;
+  reportedRole: string;
+  reportedAt: string;
+  resolvedBy?: string;
+  resolvedAt?: string;
+  resolutionNote?: string;
+}
 export interface RequestedLine {
   lineId: string;
   queueId: string;
@@ -289,7 +319,7 @@ export interface RequestedLine {
   qty: number;
   note: string;
   state: "NONE" | "PARTIAL" | "FULL";
-  allocations: { allocationId: string; equipmentId: string; reservedAt: string; jobEquipmentId?: string; serial?: string }[];
+  allocations: { allocationId: string; equipmentId: string; reservedAt: string; jobEquipmentId?: string; serial?: string; source?: string; sourceNote?: string }[];
 }
 /** GAP-R9-UI-02 (รอบ 10): ประวัติการปลดจอง */
 export interface AllocationHistoryItem {
@@ -342,6 +372,9 @@ export interface PmRoundRow {
   customerName: string;
   siteId: string;
   siteLabel: string;
+  /** FB-16: ที่อยู่ย่อ + ลิงก์แผนที่ของสาขา */
+  siteArea?: string;
+  mapUrl?: string;
   model: string;
   serial: string;
   pendingSerial: boolean;
@@ -376,6 +409,9 @@ export interface PmRoundRow {
   quotationNo: string;
   customerNote: string;
   intervalMonths: number;
+  /** FB-10 รอบ PM ถัดไปต้องเปลี่ยนไส้กรอง · ข้อความรอบเปลี่ยน ("" = ไม่ได้ตั้ง) */
+  filterChangeDue?: boolean;
+  filterNote?: string;
   canEditNote: boolean;
   canPropose: boolean;
   proposeBlock: "" | "NOT_MINE" | "OWNER_UNCONFIRMED" | "NOT_DUE" | "HAS_WORK" | "STOPPED" | "DONE";
@@ -765,10 +801,11 @@ export const api = {
   // D-10: งานติดตั้งส่งวันที่ติดตั้งเสร็จจริง (installedOn) ด้วย
   // CR-PM01 P1.1: ใบงาน PM ส่งวันที่ทำ PM จริง (servicedOn) — ไม่ส่ง = วันนี้ (เซิร์ฟเวอร์ตัดสิน)
   // CR-PM02 P2: performedById = ช่างผู้ทำงานจริง (ส่งเมื่อผู้กดไม่ใช่ช่าง)
-  completeJobLine: (jobId: string, lineId: string, note = "", installedOn = "", servicedOn = "", performedById = "") =>
+  // FB-10: filterChanged = รอบนี้เปลี่ยนไส้กรองแล้วหรือไม่ (ไม่ส่ง = ตามแผนของเครื่อง)
+  completeJobLine: (jobId: string, lineId: string, note = "", installedOn = "", servicedOn = "", performedById = "", filterChanged?: boolean) =>
     request<JobEquipmentLine>(
       `/api/jobs/${encodeURIComponent(jobId)}/equipment/${encodeURIComponent(lineId)}/complete`,
-      { method: "POST", body: JSON.stringify({ note, installedOn, ...(servicedOn ? { servicedOn } : {}), ...(performedById ? { performedById } : {}) }) }
+      { method: "POST", body: JSON.stringify({ note, installedOn, ...(servicedOn ? { servicedOn } : {}), ...(performedById ? { performedById } : {}), ...(typeof filterChanged === "boolean" ? { filterChanged } : {}) }) }
     ),
   // CR-PM01 P1.1: แก้วันที่ทำ PM จริงของเครื่องที่บันทึกเสร็จแล้ว (ใบงานยังเปิด · ต้องมีเหตุผล)
   setJobLineServicedOn: (jobId: string, lineId: string, servicedOn: string, reason: string) =>
@@ -891,7 +928,7 @@ export const api = {
     ),
 
   decideReschedule: (id: string, reqId: string, decision: "APPROVED" | "REJECTED", note = "") =>
-    request<Job>(
+    request<Job & { requeue?: { queueId: string; queueNo: string; status: string } }>(
       `/api/jobs/${encodeURIComponent(id)}/reschedule/${encodeURIComponent(reqId)}/decide`,
       { method: "POST", body: JSON.stringify({ decision, note }) }
     ),
@@ -1389,7 +1426,7 @@ export const api = {
     request<{ items: { month: string; receipts: number; machines: number; newMachines: number; usedMachines: number; tempSerial: number }[] }>(`/api/equipment/receipts-monthly?months=${months}`),
   /** MOM-19: เซลล์แจ้งเลื่อนงาน 2 แบบ (บันทึก + แชท @Admin + แจ้งเตือน) — ไม่เปลี่ยนสถานะใบงาน */
   salesPostponeJob: (jobId: string, v: { kind: "INDEFINITE" | "SHORT"; reason: string; preferredDate?: string; preferredTime?: string }) =>
-    request<{ job: Job; postpone: import("./types").SalesPostpone }>(`/api/jobs/${encodeURIComponent(jobId)}/sales-postpone`, { method: "POST", body: JSON.stringify(v) }),
+    request<{ job: Job; postpone: import("./types").SalesPostpone; requeue?: { queueId: string; queueNo: string } | null; requeueError?: string }>(`/api/jobs/${encodeURIComponent(jobId)}/sales-postpone`, { method: "POST", body: JSON.stringify(v) }),
   replaceEquipment: (id: string, values: { newEquipmentId: string; date?: string; note?: string }) =>
     request<{ old: Equipment; replacement: Equipment }>(`/api/equipment/${encodeURIComponent(id)}/replace`, {
       method: "POST",
@@ -1623,6 +1660,21 @@ export const api = {
    * ส่ง status: "ACTIVE" ได้เมื่อผู้ใช้ตั้งใจ "สร้างและเปิดใช้งานทันที"
    * (backend รับเฉพาะ "DRAFT" | "ACTIVE" ที่ปลายทางนี้)
    */
+  /** FB-12: เซลล์ที่เลือกได้ในฟอร์มสัญญา */
+  contractSalesOptions: () => request<{ items: { id: string; name: string; salesCode: string }[] }>("/api/contracts/sales-options"),
+  /** FB-12: ตัวอย่างเลขสัญญา + เซลล์ที่ระบบแนะนำ (ยังไม่จองเลข) */
+  contractNumberPreview: (q: { partnerId?: string; siteId?: string; serial?: string; salesId?: string }) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v) p.set(k, v);
+    return request<{
+      sales: { id: string; name: string; salesCode: string; source: string } | null;
+      format: "COMPANY" | "LEGACY";
+      preview: string;
+      base: string;
+      missing: string[];
+      note: string;
+    }>(`/api/contracts/number-preview?${p.toString()}`);
+  },
   createContract: (values: ContractFormValues, status: "DRAFT" | "ACTIVE" = "DRAFT") =>
     request<Contract>("/api/contracts", {
       method: "POST",
@@ -1969,6 +2021,7 @@ export const api = {
     zones?: string[];
     phone?: string;
     dailyCapacity?: number;
+    salesCode?: string;
   }) =>
     request<AuthUser>("/api/users", { method: "POST", body: JSON.stringify(v) }),
 
@@ -1983,6 +2036,8 @@ export const api = {
       zones?: string[];
       phone?: string;
       dailyCapacity?: number;
+      /** FB-12: รหัสเซลล์ ("" = ล้าง) */
+      salesCode?: string;
       /** Q-R6-04: บังคับเมื่อเปลี่ยน role */
       roleChangeReason?: string;
       /** OD-RBAC-02: กันบันทึกทับ */
@@ -2036,14 +2091,27 @@ export const api = {
   caretakerSuggestions: (equipmentIds: string[]) =>
     request<{ items: CaretakerSuggestion[] }>(`/api/pm/caretaker-suggestions?equipmentIds=${encodeURIComponent(equipmentIds.join(","))}`),
   // CR-EQ01 / Q-R7-01 (รอบ 8): จัดเครื่องจริงให้รายการเครื่องที่ต้องการของ JN — backend ตอบ 403 เมื่อ flag ปิด
+  // FB-01 (07/12/69): ลายเซ็นอิเล็กทรอนิกส์ของผู้ใช้ — เฉพาะของตนเอง
+  mySignature: () => request<MySignature>("/api/me/signature"),
+  saveMySignature: (body: { image: string; source: "DRAWN" | "UPLOAD"; expectedVersion: number }) =>
+    request<MySignature>("/api/me/signature", { method: "PUT", body: JSON.stringify({ ...body, confirm: true }) }),
+  deleteMySignature: () => request<MySignature>("/api/me/signature", { method: "DELETE" }),
+  // FB-24 (07/12/69): แจ้งปัญหาภายในใบงาน → Admin รับรู้ · Admin ปิดเรื่องพร้อมวิธีแก้
+  jobIssues: (jobId: string) => request<{ items: JobIssue[] }>(`/api/jobs/${encodeURIComponent(jobId)}/issues`),
+  reportJobIssue: (jobId: string, body: { category: JobIssueCategory; detail: string }) =>
+    request<{ issue: JobIssue; notifiedAdmins: number }>(`/api/jobs/${encodeURIComponent(jobId)}/issues`, { method: "POST", body: JSON.stringify(body) }),
+  resolveJobIssue: (jobId: string, issueId: string, note: string) =>
+    request<{ issue: JobIssue }>(`/api/jobs/${encodeURIComponent(jobId)}/issues/${encodeURIComponent(issueId)}/resolve`, { method: "POST", body: JSON.stringify({ note }) }),
+  openJobIssues: (limit = 20) => request<{ items: JobIssue[]; total: number }>(`/api/jobs/open-issues?limit=${limit}`),
   allocationStatus: () => request<{ enabled: boolean }>("/api/cr-eq01/status"),
   jobRequestedLines: (jobId: string) =>
     request<{ jobId: string; complete: boolean; lines: RequestedLine[]; history?: AllocationHistoryItem[] }>(`/api/cr-eq01/jobs/${encodeURIComponent(jobId)}/lines`),
   allocateLine: (lineId: string, equipmentId: string) =>
     request<{ allocationId: string }>(`/api/cr-eq01/lines/${encodeURIComponent(lineId)}/allocations`, { method: "POST", body: JSON.stringify({ equipmentId }) }),
   /** P15: เครื่องยังไม่มี SN รับที่คลังผู้ผลิต — ระบบสร้างเครื่องรอ SN แล้วจองให้รายการ */
-  allocateLineFromSupplier: (lineId: string, source: string) =>
-    request<{ allocationId: string; serial: string }>(`/api/cr-eq01/lines/${encodeURIComponent(lineId)}/allocations`, { method: "POST", body: JSON.stringify({ source }) }),
+  // FB-22: source "OTHER" ต้องส่ง sourceNote (รับเครื่องจากที่ไหน)
+  allocateLineFromSupplier: (lineId: string, source: string, sourceNote = "") =>
+    request<{ allocationId: string; serial: string }>(`/api/cr-eq01/lines/${encodeURIComponent(lineId)}/allocations`, { method: "POST", body: JSON.stringify({ source, ...(sourceNote ? { sourceNote } : {}) }) }),
   releaseAllocation: (allocationId: string, reason: string) =>
     request<{ allocationId: string }>(`/api/cr-eq01/allocations/${encodeURIComponent(allocationId)}/release`, { method: "POST", body: JSON.stringify({ reason }) }),
   // RBAC-D01 (รอบ 7): สถานะ/มอบ/ถอดผู้ดูแลระบบสูงสุด — backend ตรวจว่าผู้ทำเป็น Protected Admin

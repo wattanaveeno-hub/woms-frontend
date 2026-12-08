@@ -27,6 +27,7 @@ import {
   BillingStatusChip,
   WomsDataTable,
   WomsFilterPanel,
+  WomsSearchBar,
   WomsFormSection,
   WomsPageHeader,
   WomsPipeline,
@@ -83,7 +84,7 @@ export default function BillsPage() {
   const [items, setItems] = useState<TechBill[] | null>(null);
   const [summary, setSummary] = useState<BillSummaryRow[]>([]);
   // QA BUG-009 — ตัวกรองสะท้อนลง URL
-  const [f, setF] = useUrlFilters({ status: "", from: "", to: "", stage: "" });
+  const [f, setF] = useUrlFilters({ status: "", from: "", to: "", stage: "", q: "" });
   const stage = (f.stage || "ALL") as StageKey;
   const status = f.status as BillStatus | "";
   const from = f.from;
@@ -119,7 +120,13 @@ export default function BillsPage() {
   }, [from, to, canReview]);
 
   const all = items ?? [];
-  const rows = all.filter((b) => (!status || b.status === status) && (stage === "ALL" || STAGE_OF(b.status) === stage));
+  // FB-14: ค้นเลขบิล / ชื่อช่าง / เลขใบงาน / SN / ลูกค้า (กรองจากรายการที่โหลดในช่วงวันที่นี้)
+  const needle = f.q.trim().toLowerCase();
+  const matchQ = (b: TechBill) =>
+    !needle ||
+    [b.billNo, b.technicianName, ...(b.items ?? []).flatMap((i: any) => [i.jobId, i.customerName]), ...((b as any).machineItems ?? []).flatMap((m: any) => [m.jobId, m.serial, m.customerName])]
+      .some((x) => String(x ?? "").toLowerCase().includes(needle));
+  const rows = all.filter((b) => (!status || b.status === status) && (stage === "ALL" || STAGE_OF(b.status) === stage) && matchQ(b));
   const stageSteps = STAGES.map((st) => {
     const inStage = st.value === "ALL" ? all.filter((b) => b.status !== "CANCELLED") : all.filter((b) => STAGE_OF(b.status) === st.value);
     return {
@@ -246,7 +253,11 @@ export default function BillsPage() {
         </Alert>
       ) : null}
       <WomsPipeline ariaLabel="ขั้นของบิล" steps={stageSteps} value={stage} onChange={(v) => setF({ stage: v === "ALL" ? "" : v })} />
-      <WomsFilterPanel activeCount={[status, from, to].filter(Boolean).length} onClear={() => setF({ status: "", from: "", to: "" })}>
+      <WomsFilterPanel
+        search={<WomsSearchBar value={f.q} onChange={(v) => setF({ q: v })} placeholder="เลขบิล / ชื่อช่าง / เลขใบงาน / SN" label="ค้นหาบิล" />}
+        activeCount={[status, from, to].filter(Boolean).length}
+        onClear={() => setF({ status: "", from: "", to: "" })}
+      >
         <WomsSelectFilter
           label="สถานะ"
           value={status}

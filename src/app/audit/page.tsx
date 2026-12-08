@@ -8,6 +8,7 @@
 // เวลาเก็บเป็น UTC แสดงเป็นเวลาไทย (Asia/Bangkok) · ตัวกรองวันที่คือ "วันไทย"
 // แบ่งหน้าที่เซิร์ฟเวอร์ · ส่งออก CSV/Excel ตามตัวกรองเดียวกัน (การส่งออกถูกบันทึก)
 
+import { WomsSearchBar } from "@/components/woms";
 import { WomsLinkTabs } from "@/components/woms";
 import DateField from "@/components/DateField";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -245,7 +246,9 @@ export default function AuditPage() {
           setTo("");
         }}
       >
-        <TextField label="ค้นหา" placeholder="ข้อความ / เลขอ้างอิง / Request ID" value={q} onChange={(e) => setQ(e.target.value)} fullWidth={false} sx={{ minWidth: 220 }} inputProps={{ "data-testid": "audit-q" }} />
+        <Box sx={{ flex: "0 1 320px", minWidth: 220 }} data-testid="audit-q-wrap">
+          <WomsSearchBar value={q} onChange={setQ} placeholder="ข้อความ / เลขอ้างอิง / Request ID" label="ค้นหาประวัติการใช้งาน" />
+        </Box>
         {users.length ? (
           <WomsSelectFilter
             label="ผู้ใช้"

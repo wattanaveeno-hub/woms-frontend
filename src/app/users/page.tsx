@@ -56,7 +56,10 @@ const ROLES: { value: Role; label: string }[] = [
   { value: "viewer", label: "ผู้ดูข้อมูล" },
 ];
 
-const empty = { email: "", name: "", password: "", role: "viewer" as Role, phone: "" };
+const empty = { email: "", name: "", password: "", role: "viewer" as Role, phone: "", salesCode: "" };
+/** FB-12: รหัสเซลล์ — ตัวอักษรอังกฤษ/ตัวเลข 1–10 ตัว (backend ตรวจซ้ำและห้ามซ้ำ) */
+const SALES_CODE_RE = /^[A-Z0-9]{1,10}$/;
+const normSalesCode = (v: string) => v.trim().toUpperCase().replace(/\s+/g, "");
 
 export default function UsersPage() {
   const { status, user, has } = useAuth();
@@ -128,6 +131,7 @@ export default function UsersPage() {
     if (!form.name.trim()) fe.name = "ต้องระบุชื่อ";
     if (form.password.length < 8) fe.password = "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร";
     if (form.phone.trim() && form.phone.replace(/\D/g, "").length < 9) fe.phone = "เบอร์โทรต้องมีอย่างน้อย 9 หลัก";
+    if (form.salesCode.trim() && !SALES_CODE_RE.test(normSalesCode(form.salesCode))) fe.salesCode = "ใช้ได้เฉพาะตัวอักษรอังกฤษและตัวเลข ไม่เกิน 10 ตัว";
     setFormErr(fe);
     if (Object.keys(fe).length) return;
     setBusy(true);
@@ -138,6 +142,7 @@ export default function UsersPage() {
         password: form.password,
         role: form.role,
         ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+        ...(form.salesCode.trim() ? { salesCode: normSalesCode(form.salesCode) } : {}),
       });
       toast.success(`เพิ่มผู้ใช้ ${form.name.trim()} แล้ว`);
       setForm(empty);
@@ -168,6 +173,27 @@ export default function UsersPage() {
       await load();
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : "บันทึกเบอร์โทรไม่สำเร็จ");
+    }
+  };
+
+  // FB-12: รหัสเซลล์ — ใช้ในเลขที่สัญญา [รหัสลูกค้า]-[สาขา]-[รหัสเซลล์]-[ปี พ.ศ.] · ห้ามซ้ำ (backend ตรวจ)
+  const editSalesCode = async (u: AuthUser) => {
+    const v = await dialog.prompt({
+      title: `รหัสเซลล์ของ ${u.name}`,
+      label: "รหัสเซลล์",
+      help: "ตัวอักษรอังกฤษ/ตัวเลข ไม่เกิน 10 ตัว เช่น S05 · ใช้ในเลขที่สัญญา · ห้ามซ้ำ · เว้นว่างเพื่อลบ",
+      defaultValue: u.salesCode ?? "",
+      confirmLabel: "บันทึก",
+    });
+    if (v === null) return;
+    const code = normSalesCode(v);
+    if (code && !SALES_CODE_RE.test(code)) return toast.error("รหัสเซลล์ใช้ได้เฉพาะตัวอักษรอังกฤษและตัวเลข ไม่เกิน 10 ตัว");
+    try {
+      await api.patchUser(u.id, { salesCode: code, expectedUpdatedAt: u.updatedAt });
+      toast.success(code ? `ตั้งรหัสเซลล์ ${code} ให้ ${u.name} แล้ว` : `ลบรหัสเซลล์ของ ${u.name} แล้ว`);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "บันทึกรหัสเซลล์ไม่สำเร็จ");
     }
   };
 
@@ -319,6 +345,7 @@ export default function UsersPage() {
         onChange={(e) => changeRole(u, e.target.value as Role)}
         inputProps={{ "aria-label": `สิทธิ์ของ ${u.name}` }}
         helperText={self ? "เปลี่ยนสิทธิ์ตัวเองไม่ได้" : undefined}
+        FormHelperTextProps={{ sx: { "&.Mui-disabled": { color: "text.secondary" } } }}
         sx={{ minWidth: 180 }}
         fullWidth={false}
       >
@@ -401,6 +428,9 @@ export default function UsersPage() {
         <Button size="small" onClick={() => void editPhone(u)} data-testid="user-phone-edit">
           เบอร์โทร
         </Button>
+        <Button size="small" onClick={() => void editSalesCode(u)} data-testid="user-sales-code-edit">
+          รหัสเซลล์
+        </Button>
         <Button size="small" onClick={() => setAvatarFor(u)} data-testid="user-avatar-edit">
           รูปโปรไฟล์
         </Button>
@@ -468,6 +498,11 @@ export default function UsersPage() {
         <Box>
           <Typography variant="body2" sx={{ color: "text.primary" }}>{u.email}</Typography>
           {u.phone ? <Typography variant="caption" color="text.secondary">{u.phone}</Typography> : null}
+          {u.salesCode ? (
+            <Typography variant="caption" color="text.secondary" component="div" data-testid="user-sales-code">
+              รหัสเซลล์ {u.salesCode}
+            </Typography>
+          ) : null}
         </Box>
       ),
     },
@@ -537,6 +572,17 @@ export default function UsersPage() {
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 error={!!formErr.phone}
                 helperText={formErr.phone || "ใช้เข้าสู่ระบบได้ · ห้ามซ้ำ"}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <TextField
+                id="user-sales-code"
+                label="รหัสเซลล์ (ถ้าเป็นเซลล์)"
+                value={form.salesCode}
+                onChange={(e) => setForm({ ...form, salesCode: e.target.value })}
+                error={!!formErr.salesCode}
+                helperText={formErr.salesCode || "เช่น S05 · ใช้ในเลขที่สัญญา · ห้ามซ้ำ"}
+                inputProps={{ maxLength: 10, style: { textTransform: "uppercase" } }}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>

@@ -1,5 +1,6 @@
 "use client";
 
+import JobIssuesPanel from "@/components/JobIssuesPanel";
 import { useCallback, useEffect, useState } from "react";
 import DateField from "@/components/DateField";
 import Link from "next/link";
@@ -52,6 +53,8 @@ export default function MobileJobPage() {
   const [newDate, setNewDate] = useState("");
   const [newTime, setNewTime] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
+  // E2E 08/12/69: รูปในคลังรูปปิดงาน (อัปโหลดจากหน้าใบงานเต็ม) นับเป็นหลักฐานบนมือถือด้วย — ให้ตรงกับ backend และหน้า /jobs/[id]
+  const [storeCounts, setStoreCounts] = useState<Record<string, { SN: number; WORK: number }>>({});
   const [briefOpen, setBriefOpen] = useState(false);
   const { user, has } = useAuth();
   // FB-13: เปิดกลุ่มงานช่างของตน พร้อมอ้างอิง JN นี้ไว้ในช่องพิมพ์ (ไม่ส่งข้อความแทนช่าง)
@@ -68,6 +71,11 @@ export default function MobileJobPage() {
         : await api.jobEquipment(id).catch(() => ({ items: [] as JobEquipmentLine[], count: 0 }));
       setJob(j);
       setEquipment(eq.items);
+      if (!isRestrictedJob(j) && j.status === "OPEN")
+        api
+          .jobPhotoSummary(j.jobId)
+          .then((r) => setStoreCounts(r.lines ?? {}))
+          .catch(() => undefined);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "โหลดข้อมูลไม่สำเร็จ");
     }
@@ -406,6 +414,9 @@ export default function MobileJobPage() {
         </Card>
       )}
 
+      {/* FB-24 (07/12/69): ช่างแจ้งปัญหาภายในใบงาน → Admin ได้รับแจ้งเตือนทันที */}
+      <JobIssuesPanel jobId={job.jobId} jobStatus={job.status} />
+
       {footer === "close-form" ? (
         <Card>
           <CardContent>
@@ -428,6 +439,7 @@ export default function MobileJobPage() {
               jobId={job.jobId}
               lines={equipment}
               jobType={job.jobType}
+              storeCounts={storeCounts}
             />
           </CardContent>
         </Card>
