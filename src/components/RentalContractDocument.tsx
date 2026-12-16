@@ -530,7 +530,7 @@ export function RentalContractDocument({
   };
 
   return (
-    <div ref={ref} className={`rc-viewer${canPrint ? "" : " rc-noprint-doc"}`} data-ready={ready ? "1" : "0"} data-font={font}>
+    <div ref={ref} className={`rc-viewer${canPrint ? "" : " rc-noprint-doc"}`} data-ready={ready ? "1" : "0"} data-font={font} tabIndex={0} role="region" aria-label="เอกสารสัญญา — เลื่อนดูได้" /* QA-028 scrollable-region-focusable */>
       <style>{RENTAL_CONTRACT_CSS}</style>
       {!canPrint ? <div className="rc-print-denied">ไม่มีสิทธิ์พิมพ์สัญญา (contracts:print)</div> : null}
       {copies.map((copy) => (
@@ -604,6 +604,8 @@ const RENTAL_CONTRACT_CSS = `
 .rc-measure { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
 
 @media screen {
+  /* QA-028 (รอบ 3): บนจอใช้เขียวเข้มให้ contrast ≥ 4.5:1 (axe color-contrast) · ตอนพิมพ์/PDF ยังใช้ #00B050 ตามแบบฟอร์มจริง */
+  .rc-green { color: #007a37; }
   .rc-blank { background: #fff3bf; outline: 1px dashed #c99a00; outline-offset: -1px; }
 }
 

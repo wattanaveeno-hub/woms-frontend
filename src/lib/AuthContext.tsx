@@ -1,5 +1,7 @@
 "use client";
 
+import { setAvatarAccess } from "./avatarStore";
+import { canUseAvatars } from "./fetchGuards";
 import { landingPath } from "./financeRules";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -46,6 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const r = await api.me();
         if (!active) return;
         setUser(r.user);
+        setAvatarAccess(canUseAvatars((p) => r.permissions.includes(p))); // QA-010
         setPermissions(r.permissions);
         setStatus("authed");
       } catch {
@@ -76,6 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const applySession = useCallback((r: { token: string; user: AuthUser; permissions: string[] }) => {
     setToken(r.token);
     setUser(r.user);
+    setAvatarAccess(canUseAvatars((p) => r.permissions.includes(p))); // QA-010
     setPermissions(r.permissions);
     setStatus("authed");
   }, []);

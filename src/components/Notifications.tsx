@@ -22,7 +22,7 @@ import NotificationsOffIcon from "@mui/icons-material/NotificationsOff";
 import PendingActionsIcon from "@mui/icons-material/PendingActions";
 import { FEATURES } from "@/lib/features";
 import { chatNotificationsEnabled } from "@/lib/uiRules";
-import { anyFetch, notificationsFetchPlan } from "@/lib/fetchGuards";
+import { anyFetch, canPushVapid, notificationsFetchPlan } from "@/lib/fetchGuards";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/AuthContext";
 import { bangkokToday, fmtDate } from "@/lib/date";
@@ -51,17 +51,17 @@ async function safe<T>(p: Promise<T>): Promise<T | null> {
 import { isIOSNotInstalled, pushSupported, useWebPush } from "@/lib/useWebPush";
 
 export default function Notifications() {
-  const { status, has } = useAuth();
+  const { status, has, user } = useAuth();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const open = !!anchor;
   const [notifs, setNotifs] = useState<Notif[]>([]);
-  const { pushOn, pushBusy, enablePush, disablePush } = useWebPush(status === "authed");
+  const { pushOn, pushBusy, enablePush, disablePush } = useWebPush(status === "authed" && canPushVapid(has)); // QA-010: store ไม่มีสิทธิ์ /api/push/vapid
 
   useEffect(() => {
     if (status !== "authed") return;
     // FE-02 (O-01): เรียกเฉพาะ endpoint ที่บทบาทมีสิทธิ์ (เดิม acc/tech ได้ 403 ทุก 30 วินาที → ACCESS_DENIED)
     //   HIDE-01 — รายการจากแชทต่องาน แสดงเฉพาะเมื่อเปิดฟังก์ชันแชท
-    const plan = notificationsFetchPlan(has, { chat: chatNotificationsEnabled(FEATURES) });
+    const plan = notificationsFetchPlan(has, { chat: chatNotificationsEnabled(FEATURES) }, user?.role); // QA-010
     if (!anyFetch(plan)) {
       setNotifs([]);
       return; // ไม่มีอะไรให้ดึง → ไม่ตั้ง interval/focus listener
@@ -187,7 +187,7 @@ export default function Notifications() {
       window.removeEventListener("woms:chat-read", onRead);
       window.removeEventListener("focus", onRead);
     };
-  }, [status, has]);
+  }, [status, has, user?.role]);
 
   if (status !== "authed") return null;
 

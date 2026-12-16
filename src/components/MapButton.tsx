@@ -15,7 +15,8 @@ export default function MapButton({ url, label, size = "medium" }: { url?: strin
       variant="outlined"
       size={size}
       startIcon={<MapOutlinedIcon />}
-      aria-label={`เปิดแผนที่ ${label} (แท็บใหม่)`}
+      // QA-006 (WCAG 2.5.3): ชื่อต้องมีคำที่เห็นบนปุ่ม ("Map")
+      aria-label={`Map เปิดแผนที่ ${label} (แท็บใหม่)`}
       data-testid="map-button"
       onClick={(e) => e.stopPropagation()}
       sx={{ flex: "none", minHeight: { xs: 44, md: size === "small" ? 32 : 40 }, fontWeight: 700, whiteSpace: "nowrap" }}

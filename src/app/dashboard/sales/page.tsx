@@ -5,6 +5,7 @@
 //   นับเครื่องจริงไม่ซ้ำ · เช่า/ขาย/เช่า-ซื้อ แยกกัน · เครื่องลูกค้าภายนอกและ "เครื่องที่ต้องการ" เป็นการ์ดแยก
 //   สัญญาเช่าใกล้หมด 3 เดือน · งาน HOLD / ส่งเครื่องแล้วรอติดตั้ง · ป้าย "รอยืนยัน D05" จนกว่า Owner อนุมัติขอบเขตและชื่อการ์ด
 // ---------------------------------------------------------------------------
+import { greet } from "@/lib/greeting";
 import { useCallback, useEffect, useState } from "react";
 import { fmtDate } from "@/lib/date";
 import Link from "next/link";
@@ -96,7 +97,7 @@ export default function SalesDashboardPage() {
       {/* Phase 7 (ENTECH design "DashboardSales"): ทักทาย + จำนวนเรื่องที่ควรตาม · รายการ "ควรตามวันนี้" จากข้อมูลเดิมของหน้านี้
           (สัญญาใกล้หมด/เลยกำหนด · งานพัก · ส่งเครื่องแล้วรอติดตั้ง) — ไม่เพิ่มข้อมูลเงิน/ใบเสนอราคา (เซลล์ไม่มีสิทธิ์ตาม Matrix) */}
       <WomsPageHeader
-        title={data ? `สวัสดีคุณ${user?.name ?? ""} — มี ${followItems(data, has("contracts:view")).length} เรื่องที่ควรตาม` : "Dashboard Sales"}
+        title={data ? `${greet("สวัสดีคุณ", user?.name)} — มี ${followItems(data, has("contracts:view")).length} เรื่องที่ควรตาม` : "Dashboard Sales"}
         subtitle="มุมมองเซลล์ · อ่านอย่างเดียว · ไม่แสดงจำนวนเงิน"
       />
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2, flexWrap: "wrap", rowGap: 1 }}>

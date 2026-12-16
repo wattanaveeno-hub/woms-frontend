@@ -979,7 +979,7 @@ function QueueReviewDialog({
             <Typography variant="subtitle2" sx={{ mt: 2, mb: 0.5 }}>
               เครื่อง ({v.items.length} รายการ)
             </Typography>
-            <Box sx={{ overflowX: "auto" }}>
+            <Box sx={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label="ตาราง — เลื่อนซ้ายขวาได้" /* QA-006 scrollable-region-focusable */>
               <Table size="small">
                 <TableHead>
                   <TableRow>

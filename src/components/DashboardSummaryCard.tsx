@@ -175,7 +175,7 @@ export default function DashboardSummaryCard() {
             {msg.settingsLink ? (
               <>
                 {" "}
-                <Link href="/settings/stock">ตั้งค่าวิธีคิดมูลค่า</Link>
+                <Link href="/settings/stock" style={{ textDecoration: "underline" }}>ตั้งค่าวิธีคิดมูลค่า</Link>
               </>
             ) : null}
           </span>

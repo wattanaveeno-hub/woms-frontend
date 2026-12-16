@@ -128,7 +128,8 @@ function ImportFlow() {
           <Typography sx={{ display: { xs: "block", sm: "none" }, textAlign: "center", fontWeight: 700, mb: 1 }}>
             ขั้นที่ {step + 1} จาก {BATCH_STEP_LABELS.length}: {BATCH_STEP_LABELS[step]}
           </Typography>
-          <Stepper activeStep={step} alternativeLabel aria-label="ขั้นตอนการนำเข้า">
+          {/* Full QA รอบ 2 (QA-006 · axe aria-prohibited-attr): aria-label ใช้บน div ทั่วไปไม่ได้ → role="group" */}
+          <Stepper activeStep={step} alternativeLabel role="group" aria-label="ขั้นตอนการนำเข้า">
             {BATCH_STEP_LABELS.map((l, i) => (
               <Step key={l} completed={i < step}>
                 <StepLabel>

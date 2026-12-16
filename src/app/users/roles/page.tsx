@@ -346,7 +346,7 @@ export default function RolesPage() {
                     ) : null}
                     {!isCustom ? (
                       <>
-                        ต้องการเพิ่มหรือตัดสิทธิ์ให้บางคน ใช้ปุ่ม &quot;สิทธิ์เฉพาะ&quot; ที่หน้า <Link href="/users">ผู้ใช้งานระบบ</Link> ·{" "}
+                        ต้องการเพิ่มหรือตัดสิทธิ์ให้บางคน ใช้ปุ่ม &quot;สิทธิ์เฉพาะ&quot; ที่หน้า <Link href="/users" style={{ textDecoration: "underline" }}>ผู้ใช้งานระบบ</Link> ·{" "}
                       </>
                     ) : null}
                     ดูรหัสสิทธิ์แบบละเอียด (สำหรับผู้ดูแลระบบ){" "}

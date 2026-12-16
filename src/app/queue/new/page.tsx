@@ -133,7 +133,7 @@ export default function NewBookingPage() {
         <div className="form-grid">
           <div className="field">
             <label>ประเภทงาน</label>
-            <select className="select" value={type} onChange={(e) => setType(e.target.value as BookingType)}>
+            <select className="select" aria-label="ประเภทงาน" value={type} onChange={(e) => setType(e.target.value as BookingType)}>
               {TYPES.map((t) => (
                 <option key={t} value={t}>
                   {bookingTypeLabel[t]}
@@ -144,7 +144,7 @@ export default function NewBookingPage() {
 
           <div className="field">
             <label>อ้างอิงสัญญา (เติมข้อมูลให้อัตโนมัติ)</label>
-            <select className="select" value={contractId} onChange={(e) => onContract(e.target.value)}>
+            <select className="select" aria-label="อ้างอิงสัญญา (เติมข้อมูลให้อัตโนมัติ)" value={contractId} onChange={(e) => onContract(e.target.value)}>
               <option value="">— ไม่อ้างอิงสัญญา —</option>
               {contracts.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -156,21 +156,21 @@ export default function NewBookingPage() {
 
           <div className="field">
             <label>ชื่อลูกค้า<span className="req">*</span></label>
-            <input className="input" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
+            <input className="input" aria-label="ชื่อลูกค้า" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
           </div>
           <div className="field">
             <label>เบอร์โทร</label>
-            <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
+            <input className="input" aria-label="เบอร์โทร" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
           </div>
 
           <div className="field col-span">
             <label>ที่อยู่หน้างาน</label>
-            <input className="input" value={address} onChange={(e) => setAddress(e.target.value)} />
+            <input className="input" aria-label="ที่อยู่หน้างาน" value={address} onChange={(e) => setAddress(e.target.value)} />
           </div>
 
           <div className="field">
             <label>โซนบริการ</label>
-            <input className="input" list="queue-zone-options" value={zone} onChange={(e) => setZone(e.target.value)} />
+            <input className="input" aria-label="โซนบริการ" list="queue-zone-options" value={zone} onChange={(e) => setZone(e.target.value)} />
             <datalist id="queue-zone-options">
               {(options?.zones ?? []).map((z) => (
                 <option key={z} value={z} />
@@ -180,14 +180,14 @@ export default function NewBookingPage() {
 
           <div className="field">
             <label>Serial เครื่อง</label>
-            <input className="input" value={serial} onChange={(e) => setSerial(e.target.value)} />
+            <input className="input" aria-label="Serial เครื่อง" value={serial} onChange={(e) => setSerial(e.target.value)} />
           </div>
 
           <div className="field">
             <label>พิกัดหน้างาน (ใช้จัดเส้นทาง)</label>
             <div className="toolbar" style={{ marginTop: 0 }}>
-              <input className="input" type="number" step="any" inputMode="decimal" value={lat || ""} onChange={(e) => setLat(Number(e.target.value))} placeholder="lat" />
-              <input className="input" type="number" step="any" inputMode="decimal" value={lng || ""} onChange={(e) => setLng(Number(e.target.value))} placeholder="lng" />
+              <input className="input" aria-label="ละติจูดหน้างาน" type="number" step="any" inputMode="decimal" value={lat || ""} onChange={(e) => setLat(Number(e.target.value))} placeholder="lat" />
+              <input className="input" aria-label="ลองจิจูดหน้างาน" type="number" step="any" inputMode="decimal" value={lng || ""} onChange={(e) => setLng(Number(e.target.value))} placeholder="lng" />
               <button className="btn" type="button" onClick={useMyLocation}>ตำแหน่งฉัน</button>
             </div>
           </div>
@@ -196,13 +196,13 @@ export default function NewBookingPage() {
             <label>ค้นหาคิวตั้งแต่วันที่ / กี่วัน</label>
             <div className="toolbar" style={{ marginTop: 0 }}>
               <DateField size="small" value={from} onChange={(e) => setFrom(e.target.value)} sx={{ maxWidth: 190 }} />
-              <input className="input" type="number" min={1} max={60} inputMode="numeric" placeholder="14" value={days || ""} onChange={(e) => setDays(Number(e.target.value))} style={{ width: 90 }} />
+              <input className="input" aria-label="ค้นหาคิวกี่วัน" type="number" min={1} max={60} inputMode="numeric" placeholder="14" value={days || ""} onChange={(e) => setDays(Number(e.target.value))} style={{ width: 90 }} />
             </div>
           </div>
 
           <div className="field col-span">
             <label>หมายเหตุ</label>
-            <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+            <input className="input" aria-label="หมายเหตุ" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
         </div>
 

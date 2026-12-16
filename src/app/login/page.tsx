@@ -202,7 +202,8 @@ export default function LoginPage() {
                   component="button"
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
-                  aria-label={showPw ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                  // QA-006 (WCAG 2.5.3): ชื่อต้องขึ้นต้นด้วยคำที่เห็นบนปุ่ม แยกคำด้วยช่องว่าง (axe แยกคำไทยไม่ได้)
+                  aria-label={showPw ? "ซ่อน รหัสผ่าน" : "แสดง รหัสผ่าน"}
                   aria-pressed={showPw}
                   sx={{
                     position: "absolute",

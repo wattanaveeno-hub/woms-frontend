@@ -107,7 +107,8 @@ export default function TechBottomNav() {
             label={i.label}
             component={Link}
             href={i.href}
-            sx={{ minWidth: 0, px: 0.5 }}
+            // Full QA 16 ธ.ค. 69 (QA-017): ป้าย "งานของฉัน" ขึ้น 2 บรรทัดและถูกตัดที่ 375 px — บรรทัดเดียว ขนาดเท่ากันทุกสถานะ
+            sx={{ minWidth: 0, px: 0.25, "& .MuiBottomNavigationAction-label, & .MuiBottomNavigationAction-label.Mui-selected": { whiteSpace: "nowrap", fontSize: 12 } }}
             icon={
               i.badge > 0 ? (
                 <Badge color="error" badgeContent={i.badge} max={99}>

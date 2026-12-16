@@ -106,7 +106,7 @@ export default function QueuePage() {
       <div className="toolbar" style={{ marginTop: 0, marginBottom: 14 }}>
         <DateField size="small" value={from} onChange={(e) => setFrom(e.target.value)} sx={{ maxWidth: 190 }} />
         <DateField size="small" value={to} onChange={(e) => setTo(e.target.value)} sx={{ maxWidth: 190 }} />
-        <select className="select" value={status} onChange={(e) => setStatus(e.target.value as BookingStatus | "")}>
+        <select className="select" aria-label="กรองตามสถานะ" value={status} onChange={(e) => setStatus(e.target.value as BookingStatus | "")}>
           <option value="">ทุกสถานะ</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -114,7 +114,7 @@ export default function QueuePage() {
             </option>
           ))}
         </select>
-        <select className="select" value={type} onChange={(e) => setType(e.target.value as BookingType | "")}>
+        <select className="select" aria-label="กรองตามประเภทงาน" value={type} onChange={(e) => setType(e.target.value as BookingType | "")}>
           <option value="">ทุกประเภท</option>
           {TYPES.map((t) => (
             <option key={t} value={t}>

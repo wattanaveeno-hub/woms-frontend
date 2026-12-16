@@ -5,6 +5,7 @@
  *   ใหม่: รวมเรื่องที่ต้องทำเรียงตามความด่วน กดทีเดียวไปรายการที่กรองแล้ว · เรื่องที่เป็น 0 ไม่แสดง
  *   ใช้ข้อมูลจาก API เดิมทั้งหมด (ใบงาน · สรุปคิว · คิวตรวจเงินเข้า · สรุปเครื่อง · สัญญา) — ไม่มี endpoint ใหม่
  */
+import { greet } from "@/lib/greeting";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Box from "@mui/material/Box";
@@ -96,6 +97,8 @@ export default function DashboardActionBoard({
   // FB-24 (07/12/69): ปัญหาที่แจ้งในใบงานและยังไม่แก้
   const [issues, setIssues] = useState<{ items: JobIssue[]; total: number } | null>(null);
   const isQueueAdmin = has("svcqueue:admin");
+  // Full QA 16 ธ.ค. 69 (QA-019): ปุ่มของงานที่ Admin ทำ (จัดช่าง/รับคิว/เปิด JN) — บทบาทอื่นเห็นเป็น "ดูคิว" (QUE-08 sales = NONE)
+  const adminCta = (label: string) => (isQueueAdmin ? label : "ดูคิว");
   const today = bangkokToday();
 
   // MOM-34: ตัวเลขคิว/เงินเข้าอัปเดตเองพร้อมหน้าหลัก
@@ -142,9 +145,9 @@ export default function DashboardActionBoard({
   if (overdue.count)
     items.push({ key: "overdue", count: overdue.count, title: "งานเลยวันนัด ยังไม่ปิด", detail: names(overdue), href: "/jobs?status=OPEN&dateScope=OVERDUE", cta: "ดูงาน", tone: "red" });
   if (queue?.waitAssign)
-    items.push({ key: "assign", count: queue.waitAssign, title: "คิวใหม่รอจัดช่าง", detail: "เปิดบอร์ดคิวเพื่อเลือกช่างและวันนัด", href: "/service-queue", cta: "จัดช่าง", tone: "amber", primary: true });
+    items.push({ key: "assign", count: queue.waitAssign, title: "คิวใหม่รอจัดช่าง", detail: "เปิดบอร์ดคิวเพื่อเลือกช่างและวันนัด", href: "/service-queue", cta: adminCta("จัดช่าง"), tone: "amber", primary: true });
   if (queue?.techReplied)
-    items.push({ key: "replied", count: queue.techReplied, title: "ช่างตอบแล้ว รอ Admin รับคิว", detail: "ตรวจวันเวลาที่ช่างรับ แล้วส่งให้เซลล์ยืนยันกับลูกค้า", href: "/service-queue", cta: "รับคิว", tone: "amber", primary: true });
+    items.push({ key: "replied", count: queue.techReplied, title: "ช่างตอบแล้ว รอ Admin รับคิว", detail: "ตรวจวันเวลาที่ช่างรับ แล้วส่งให้เซลล์ยืนยันกับลูกค้า", href: "/service-queue", cta: adminCta("รับคิว"), tone: "amber", primary: true });
   if (reschedule.count)
     items.push({ key: "resched", count: reschedule.count, title: "ช่างขอเลื่อนนัด", detail: names(reschedule), href: reschedule.count === 1 && reschedule.items[0] ? `/jobs/${reschedule.items[0].jobId}` : "/jobs?status=OPEN", cta: "พิจารณา", tone: "amber" });
   // FB-21: เซลล์กดตามคิว — Admin ยังไม่ได้ดำเนินการต่อ
@@ -161,9 +164,9 @@ export default function DashboardActionBoard({
     });
   // FB-18 / FB-19: งานที่เลื่อนกลับเข้าเช็คคิวแล้ว รอ Admin จัดช่างใหม่ (นับรวมอยู่ใน "คิวใหม่รอจัดช่าง" ด้วย — แยกที่มาให้เห็น)
   if (queue?.salesPostponed)
-    items.push({ key: "sales-postponed", count: queue.salesPostponed, title: "เซลล์แจ้งเลื่อน → กลับเข้าเช็คคิวแล้ว", detail: "รอ Admin จัดช่างและวันนัดใหม่", href: "/service-queue", cta: "จัดช่าง", tone: "amber" });
+    items.push({ key: "sales-postponed", count: queue.salesPostponed, title: "เซลล์แจ้งเลื่อน → กลับเข้าเช็คคิวแล้ว", detail: "รอ Admin จัดช่างและวันนัดใหม่", href: "/service-queue", cta: adminCta("จัดช่าง"), tone: "amber" });
   if (queue?.techPostponed)
-    items.push({ key: "tech-postponed", count: queue.techPostponed, title: "ช่างขอเลื่อน (อนุมัติแล้ว) → กลับเข้าเช็คคิวแล้ว", detail: "รอ Admin จัดช่างและวันนัดใหม่", href: "/service-queue", cta: "จัดช่าง", tone: "amber" });
+    items.push({ key: "tech-postponed", count: queue.techPostponed, title: "ช่างขอเลื่อน (อนุมัติแล้ว) → กลับเข้าเช็คคิวแล้ว", detail: "รอ Admin จัดช่างและวันนัดใหม่", href: "/service-queue", cta: adminCta("จัดช่าง"), tone: "amber" });
   if (isQueueAdmin && salesHold.count)
     items.push({ key: "sales-hold", count: salesHold.count, title: "เซลล์แจ้งเลื่อน รอ Admin ตัดสินใจ", detail: names(salesHold), href: salesHold.count === 1 && salesHold.items[0] ? `/jobs/${salesHold.items[0].jobId}` : "/jobs?status=OPEN", cta: "พิจารณา", tone: "amber" });
   if (isQueueAdmin && toAllocate.count)
@@ -180,7 +183,7 @@ export default function DashboardActionBoard({
       tone: "amber",
     });
   if (queue?.readyToOpen)
-    items.push({ key: "ready", count: queue.readyToOpen, title: "ลูกค้ายืนยันแล้ว รอเปิด JN", detail: "Admin กดเปิดใบงานจากคิวที่ลูกค้าตกลงแล้ว", href: "/service-queue", cta: "เปิด JN", tone: "blue", primary: true });
+    items.push({ key: "ready", count: queue.readyToOpen, title: "ลูกค้ายืนยันแล้ว รอเปิด JN", detail: "Admin กดเปิดใบงานจากคิวที่ลูกค้าตกลงแล้ว", href: "/service-queue", cta: adminCta("เปิด JN"), tone: "blue", primary: true });
   if (submitted.count)
     items.push({ key: "review", count: submitted.count, title: "ช่างส่งงานแล้ว รอตรวจปิด", detail: names(submitted), href: submitted.count === 1 && submitted.items[0] ? `/jobs/${submitted.items[0].jobId}` : "/jobs?status=OPEN", cta: "ตรวจงาน", tone: "blue" });
   if (payQueue)
@@ -227,7 +230,7 @@ export default function DashboardActionBoard({
         <Box>
           <Typography variant="body2">{thaiLongDate(today)}</Typography>
           <Typography component="h1" sx={{ fontSize: { xs: 22, md: 26 }, fontWeight: 700, lineHeight: 1.25, color: "text.primary" }}>
-            สวัสดีคุณ{user?.name ?? ""} {items.length ? `วันนี้มี ${items.length} เรื่องรอจัดการ` : "วันนี้ไม่มีเรื่องค้าง"}
+            {greet("สวัสดีคุณ", user?.name)} {items.length ? `วันนี้มี ${items.length} เรื่องรอจัดการ` : "วันนี้ไม่มีเรื่องค้าง"}
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>

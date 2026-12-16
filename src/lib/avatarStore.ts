@@ -14,6 +14,13 @@ let version = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;
 const CHUNK = 200;
 const RETRY_MS = 60_000;
+// Full QA 16 ธ.ค. 69 (QA-010): บทบาทที่ไม่มีสิทธิ์ดูรูป (store / viewer) ไม่ขอรูปเลย — เดิมขอแล้วได้ 403 ทุกหน้า
+//   ตั้งโดย AuthContext ทันทีที่รู้สิทธิ์ (ก่อนหน้าใด ๆ เรนเดอร์) · ค่าเริ่มต้น true = พฤติกรรมเดิม
+let access = true;
+export function setAvatarAccess(ok: boolean): void {
+  access = ok;
+  if (!ok) queue.clear();
+}
 
 function emit() {
   version++;
@@ -51,6 +58,7 @@ async function flush() {
 
 /** ขอรูปของผู้ใช้หลายคน (ข้ามคนที่ cache ยังใช้ได้ / กำลังขออยู่) */
 export function requestAvatars(ids: (string | null | undefined)[]): void {
+  if (!access) return;
   const now = Date.now();
   let added = false;
   for (const id of ids) {

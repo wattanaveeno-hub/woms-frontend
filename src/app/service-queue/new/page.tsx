@@ -3,6 +3,7 @@
 // เปิดคิวใหม่ (QUEUE 01) — เซลล์เปิดให้ตนเอง · Admin เปิดแทนโดยเลือกเซลล์เจ้าของงาน
 // บันทึกแล้วได้เลขคิว (ยังไม่มี JN) และระบบส่งการ์ดคิวเข้ากลุ่มเช็คคิวให้อัตโนมัติ
 // D-05: "บันทึกร่าง" (ต้องมีแค่ประเภทงาน) แยกจาก "ส่งคิว" (ต้องครบ + หน้าตรวจทานก่อนยืนยัน)
+import { queueJobNameFromQuotation } from "@/lib/textLimit";
 import { useEffect, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Link from "next/link";
@@ -65,7 +66,7 @@ export default function NewServiceQueuePage() {
         setInitial({
           ...EMPTY_QUEUE,
           jobType: sale.length ? "INSTALL_SALE" : "",
-          jobName: q.customerName,
+          jobName: queueJobNameFromQuotation(q.customerName), // QA-026: ไม่เกินเพดานคิว (200)
           customerId: q.partnerId ?? "",
           siteId: q.siteId ?? "",
           address: q.customerAddress || site?.addressFull || site?.address || "",

@@ -1,5 +1,6 @@
 "use client";
 
+import { canListSalesTeams } from "@/lib/fetchGuards";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { bangkokDateTime } from "@/lib/date";
 import type { SalesTeamView } from "@/lib/api";
@@ -97,13 +98,16 @@ export default function UsersPage() {
 
   // Final Acceptance 8 ธ.ค. 69 (ESLint exhaustive-deps): load คงที่ด้วย useCallback · โหลดแคตตาล็อกบทบาทครั้งเดียวผ่าน ref (ไม่ทำให้ load เปลี่ยนแล้วโหลดซ้ำ)
   const catalogLoaded = useRef(false);
+  const canTeams = canListSalesTeams(has); // QA-010
   const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
     try {
       const r = await api.listUsers();
       setItems(r.items);
-      api.salesTeams().then((t) => setSalesTeams(t.items)).catch(() => setSalesTeams([]));
+      // QA-010: GET /api/group-chat/teams ต้องมีสิทธิ์แชทกลุ่ม (CEO มีแค่ chat:read_all → เดิมได้ 403)
+      if (canTeams) api.salesTeams().then((t) => setSalesTeams(t.items)).catch(() => setSalesTeams([]));
+      else setSalesTeams([]);
       if (canManage && !catalogLoaded.current) {
         catalogLoaded.current = true;
         const [ro, c] = await Promise.all([api.listRoles().catch(() => null), api.rolesCatalog().catch(() => null)]);
@@ -117,7 +121,7 @@ export default function UsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [canManage]);
+  }, [canManage, canTeams]);
 
   useEffect(() => {
     if (status === "authed" && canView) load();
@@ -383,7 +387,7 @@ export default function UsersPage() {
       toast.error(e instanceof ApiError ? e.message : "กำหนดทีมไม่สำเร็จ");
     } finally {
       setTeamBusy(false);
-      api.salesTeams().then((t) => setSalesTeams(t.items)).catch(() => undefined);
+      if (canListSalesTeams(has)) api.salesTeams().then((t) => setSalesTeams(t.items)).catch(() => undefined);
     }
   };
   const teamCell = (u: AuthUser) =>

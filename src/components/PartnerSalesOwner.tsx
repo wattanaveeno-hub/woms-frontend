@@ -1,6 +1,8 @@
 "use client";
 
 // BD-4 (SA 6 พ.ย. 69): Sales ผู้รับผิดชอบลูกค้า/สาขา — ใช้แจ้งเตือนคิว PM (สาขาก่อน แล้วลูกค้า) · ไม่มี = แจ้ง Admin แทน
+import { canListUsers } from "@/lib/fetchGuards";
+import { sqApi } from "@/lib/serviceQueueApi";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, SalesOwnerInfo } from "@/lib/api";
 import { useAuth } from "@/lib/AuthContext";
@@ -40,13 +42,24 @@ export default function PartnerSalesOwner({ partnerId }: { partnerId: string }) 
   useEffect(() => {
     void load();
   }, [load]);
+  // QA-010: GET /api/users ต้องมี users:view/manage — Admin ไม่มี (เดิมได้ 403 และรายชื่อเซลล์ว่าง)
+  //   Admin มี svcqueue:admin → ใช้รายชื่อเซลล์ที่ใช้งานอยู่จาก GET /api/service-queue/sales (endpoint เดิม ไม่เพิ่มสิทธิ์)
+  const canUsers = canListUsers(has);
+  const canSqSales = has("svcqueue:admin");
   useEffect(() => {
     if (!canEdit) return;
-    api
-      .listUsers()
-      .then((r) => setSales(r.items.filter((u: any) => u.role === "sales" && u.active !== false).map((u) => ({ id: u.id, name: u.name }))))
-      .catch(() => setSales([]));
-  }, [canEdit]);
+    if (canUsers)
+      api
+        .listUsers()
+        .then((r) => setSales(r.items.filter((u: any) => u.role === "sales" && u.active !== false).map((u) => ({ id: u.id, name: u.name }))))
+        .catch(() => setSales([]));
+    else if (canSqSales)
+      sqApi
+        .sales()
+        .then((r) => setSales(r.items.map((u) => ({ id: u.id, name: u.name }))))
+        .catch(() => setSales([]));
+    else setSales([]);
+  }, [canEdit, canUsers, canSqSales]);
 
   const save = async () => {
     if (!target) return;
@@ -64,8 +77,9 @@ export default function PartnerSalesOwner({ partnerId }: { partnerId: string }) 
 
   if (!info) return err ? <Alert severity="warning">{err}</Alert> : null;
   const row = (label: string, name: string, t: Target) => (
-    <Stack key={t.siteId || "customer"} direction="row" spacing={1} alignItems="center" sx={{ py: 0.5 }}>
-      <Typography variant="body2" sx={{ minWidth: 180 }}>{label}</Typography>
+    // QA-004: จอ 320 px ป้ายกว้าง 180 + ชื่อ + ปุ่ม ล้นแนวนอน → ให้ขึ้นบรรทัดใหม่ได้ · ป้ายไม่บังคับกว้างบนมือถือ
+    <Stack key={t.siteId || "customer"} direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ py: 0.5 }}>
+      <Typography variant="body2" sx={{ minWidth: { xs: 0, sm: 180 } }}>{label}</Typography>
       <Typography variant="body2" color={name ? "text.primary" : "text.secondary"} sx={{ flex: 1 }} data-testid="sales-owner-name">
         {name || "ยังไม่กำหนด"}
       </Typography>

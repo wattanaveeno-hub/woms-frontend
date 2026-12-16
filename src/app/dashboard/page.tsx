@@ -24,7 +24,7 @@ async function safe<T>(p: Promise<T>): Promise<T | null> {
 }
 
 export default function DashboardPage() {
-  const { status, has } = useAuth();
+  const { status, has, user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [contracts, setContracts] = useState<Contract[] | null>(null);
   const [board, setBoard] = useState<JobActionBoard | null>(null);
@@ -40,7 +40,7 @@ export default function DashboardPage() {
     let active = true;
     (async () => {
       // FE-02 (O-01): เรียกเฉพาะ endpoint ที่บทบาทมีสิทธิ์ (แผนเดียวกับหน้ารายงาน)
-      const plan = dashboardFetchPlan(has, FEATURES);
+      const plan = dashboardFetchPlan(has, FEATURES, user?.role); // QA-010: DASH-01 ตามบทบาท
       const skip = Promise.resolve(null);
       const [c, j, ed, jd] = await Promise.all([
         plan.contracts ? safe(api.listContracts({})) : skip,
@@ -58,7 +58,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [status, has, tick]);
+  }, [status, has, tick, user?.role]);
 
   if (status !== "authed") return null;
   if (loading) return <WomsLoadingState rows={4} />;

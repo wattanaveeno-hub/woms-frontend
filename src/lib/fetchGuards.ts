@@ -47,8 +47,31 @@ export interface DashboardFetchPlan {
   jobDashboard: boolean;
 }
 
-/** หน้า Dashboard: endpoint ไหนเรียกได้ (techQueue = FEATURES.techQueue) */
-export function dashboardFetchPlan(has: Has, features: { techQueue: boolean }): DashboardFetchPlan {
+/**
+ * Full QA 16 ธ.ค. 69 (QA-010): /api/dashboard/jobs · /api/dashboard/equipment ของ backend ตรวจ DASH-01 ตาม System Role
+ *   (backend domain/permissionMatrix.ts dashboardSectionsFor) — sales = ส่วน "sales" เท่านั้น · store = "equipment" เท่านั้น
+ * role ไม่ส่ง / บทบาทกำหนดเอง = ใช้กติกาเดิม (jobs:view / equipment:view) เหมือน backend กรณี custom role
+ */
+export function dashboardSectionAllowed(role: string | undefined, section: "jobs" | "equipment"): boolean {
+  if (role === "sales") return false;
+  if (role === "store") return section === "equipment";
+  return true;
+}
+
+/** GET /api/chat/rooms/summary → jobs:view (backend routes/chat.ts) */
+export const canChatRoomsSummary = (has: Has): boolean => has("jobs:view");
+/** GET /api/push/vapid → jobs:view | notifications:view (backend routes/push.ts) */
+export const canPushVapid = (has: Has): boolean => has("jobs:view") || has("notifications:view");
+/** GET /api/users/avatars → AVATAR_PERMISSIONS (backend routes/users.ts) */
+export const canUseAvatars = (has: Has): boolean =>
+  ["chat:check_queue", "chat:tech_groups", "chat:own_tech_group", "chat:read_all", "users:view", "users:manage"].some((p) => has(p));
+/** GET /api/users → users:manage | users:view (backend routes/users.ts) */
+export const canListUsers = (has: Has): boolean => has("users:manage") || has("users:view");
+/** GET /api/group-chat/teams → chat:check_queue | chat:tech_groups | chat:own_tech_group (backend routes/groupChat.ts requireChat) */
+export const canListSalesTeams = (has: Has): boolean => has("chat:check_queue") || has("chat:tech_groups") || has("chat:own_tech_group");
+
+/** หน้า Dashboard: endpoint ไหนเรียกได้ (techQueue = FEATURES.techQueue · role = บทบาทผู้ใช้ สำหรับ DASH-01) */
+export function dashboardFetchPlan(has: Has, features: { techQueue: boolean }, role?: string): DashboardFetchPlan {
   return {
     equipmentSummary: canViewCompanyInventorySummary(has),
     contracts: canViewContracts(has),
@@ -56,8 +79,8 @@ export function dashboardFetchPlan(has: Has, features: { techQueue: boolean }): 
     quotations: canViewQuotations(has),
     bookings: features.techQueue && canViewBookings(has),
     documents: canViewDocuments(has),
-    equipmentDashboard: has("equipment:view"),
-    jobDashboard: canViewJobs(has),
+    equipmentDashboard: has("equipment:view") && dashboardSectionAllowed(role, "equipment"),
+    jobDashboard: canViewJobs(has) && dashboardSectionAllowed(role, "jobs"),
   };
 }
 
@@ -72,10 +95,10 @@ export interface NotificationsFetchPlan {
 }
 
 /** แผงงานค้าง (<Notifications />): endpoint ไหนเรียกได้ (chat = chatNotificationsEnabled(FEATURES)) */
-export function notificationsFetchPlan(has: Has, features: { chat: boolean }): NotificationsFetchPlan {
+export function notificationsFetchPlan(has: Has, features: { chat: boolean }, role?: string): NotificationsFetchPlan {
   const jobs = canViewJobs(has);
   return {
-    jobDashboard: jobs,
+    jobDashboard: jobs && dashboardSectionAllowed(role, "jobs"),
     overdueJobs: jobs,
     openJobs: jobs,
     contracts: canViewContracts(has),

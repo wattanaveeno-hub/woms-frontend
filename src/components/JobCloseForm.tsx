@@ -865,7 +865,7 @@ export default function JobCloseForm({ busy, onSubmit, onError, jobId, lines = [
                         color="success"
                         disabled={saving || m.sn || m.work || !(lineNotes[l.id] ?? "").trim() || (installJob && !(installDates[l.id] ?? "")) || (pmJob && !serviceDateOf(l.id)) || (actingForTech && !performerOf(l.id)) || filterMissing(l.id)}
                         onClick={() => completeLine(l.id)}
-                        aria-label={`บันทึกเครื่อง ${l.serial} เสร็จ`}
+                        aria-label={saving ? undefined : `บันทึกเครื่องนี้เสร็จ ${l.serial}`} // QA-006 (WCAG 2.5.3)
                       >
                         {saving ? "กำลังบันทึก…" : "บันทึกเครื่องนี้เสร็จ"}
                       </Button>

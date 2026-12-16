@@ -1,5 +1,6 @@
 "use client";
 
+import { dashboardSectionAllowed } from "@/lib/fetchGuards";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerPage } from "@/lib/useServerPage";
 import { fmtDate } from "@/lib/date";
@@ -157,7 +158,7 @@ function sortValue(it: Equipment, key: ColumnKey): string | number {
 
 export default function EquipmentPage() {
   const router = useRouter();
-  const { has } = useAuth();
+  const { has, user } = useAuth();
   const [items, setItems] = useState<Equipment[]>([]);
   // PERF-01: แบ่งหน้าที่เซิร์ฟเวอร์ (ตัวกรอง/ค้นหาทำที่เซิร์ฟเวอร์ทั้งคลัง)
   const [pageSize, setPageSize] = useState(25);
@@ -167,8 +168,10 @@ export default function EquipmentPage() {
   const [dash, setDash] = useState<EquipmentDashboard | null>(null);
   // D-17: โหลดการ์ดไม่สำเร็จ → แสดงข้อความ + ลองใหม่ (เดิมการ์ดหายไปเงียบ ๆ)
   const [dashError, setDashError] = useState<string | null>(null);
+  const dashAllowed = dashboardSectionAllowed(user?.role, "equipment"); // QA-010: DASH-01 (sales ไม่มีส่วนเครื่องบนแดชบอร์ด)
   const loadDash = useCallback(() => {
     setDashError(null);
+    if (!dashAllowed) return;
     api
       .dashboardEquipment()
       .then(setDash)
@@ -176,7 +179,7 @@ export default function EquipmentPage() {
         setDash(null);
         setDashError(e instanceof ApiError ? e.message : "โหลดสรุปคลังเครื่องไม่สำเร็จ");
       });
-  }, []);
+  }, [dashAllowed]);
   /*
    * QA BUG-009 — ตัวกรองทั้ง 9 ตัวสะท้อนลง URL
    * ส่งลิงก์ผลการกรองให้คนอื่นได้ · bookmark ได้ · F5 แล้วตัวกรองยังอยู่ ·

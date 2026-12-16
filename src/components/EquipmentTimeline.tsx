@@ -119,7 +119,8 @@ export default function EquipmentTimeline({ equipment }: { equipment: Equipment 
 
   const row = (key: string, date: React.ReactNode, chips: React.ReactNode, main: React.ReactNode, detail?: React.ReactNode) => (
     <Box key={key} sx={{ py: 1.25, borderTop: 1, borderColor: "divider" }}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 0.5, sm: 1.25 }} alignItems={{ sm: "center" }} flexWrap="wrap" useFlexGap>
+      {/* Full QA 16 ธ.ค. 69 (QA-004): flex-wrap แบบคอลัมน์ (มือถือ) ทำให้ความกว้างแถว = ความกว้างเนื้อหา → ป้ายยาวดันหน้าล้นที่ 320 px · wrap เฉพาะแนวนอน */}
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 0.5, sm: 1.25 }} alignItems={{ sm: "center" }} sx={{ flexWrap: { xs: "nowrap", sm: "wrap" } }} useFlexGap>
         <Typography component="span" className="mono" sx={{ fontSize: 13, minWidth: 128, color: "text.secondary" }}>
           {date}
         </Typography>

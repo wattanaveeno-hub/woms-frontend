@@ -1,5 +1,6 @@
 "use client";
 
+import { TEXT_LIMITS } from "@/lib/textLimit";
 import { useEffect, useState } from "react";
 import DateField from "@/components/DateField";
 import type { CustomerSite, Part, Partner, QuotationFormValues, QuotationLine } from "@/lib/types";
@@ -387,14 +388,15 @@ export default function QuotationForm({
           )}
           {fe("siteId").error ? <Typography color="error" variant="body2">{fe("siteId").helperText}</Typography> : null}
         </Grid>
-        <Grid size={{ xs: 6, sm: 3 }}>
+        {/* Full QA 16 ธ.ค. 69 (QA-018): จอ ≤ 600 px ครึ่งแถวแคบเกิน — ปี "2026" ถูกตัด → เต็มแถวบนมือถือ */}
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <DateField required {...fe("issueDate")} label="วันที่ออก" value={v.issueDate} onChange={(e) => set("issueDate", e.target.value)} InputLabelProps={{ shrink: true }} />
         </Grid>
-        <Grid size={{ xs: 6, sm: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <DateField {...fe("validUntil")} label="ใช้ได้ถึง" value={v.validUntil} onChange={(e) => set("validUntil", e.target.value)} InputLabelProps={{ shrink: true }} />
         </Grid>
         <Grid size={12}>
-          <TextField required {...fe("customerName")} label="ชื่อลูกค้า" value={v.customerName} onChange={(e) => set("customerName", e.target.value)} />
+          <TextField required {...fe("customerName")} label="ชื่อลูกค้า" value={v.customerName} onChange={(e) => set("customerName", e.target.value)} inputProps={{ maxLength: TEXT_LIMITS.quotationCustomerName }} />
         </Grid>
         <Grid size={{ xs: 12, sm: 4 }}>
           <TextField {...fe("customerPhone")} label="เบอร์โทร" type="tel" value={v.customerPhone} onChange={(e) => set("customerPhone", e.target.value)} />

@@ -3,6 +3,7 @@
 // Round 8 — QUO-01 "เมื่อตอบรับจึงเปิดงาน"
 // Admin เลือกประเภทงานเอง (งานเปลี่ยนอะไหล่ใช้ประเภท PART_REPLACE ที่มีอยู่)
 // เลือกช่างผู้รับผิดชอบได้ — ช่างเห็นใบงานเฉพาะที่ระบุชื่อตัวเอง (VFB / jobScope)
+import { TEXT_LIMITS } from "@/lib/textLimit";
 import { useEffect, useState } from "react";
 import DateField from "@/components/DateField";
 import { api, ApiError } from "@/lib/api";
@@ -124,7 +125,7 @@ export default function QuotationOpenJobDialog({
             <DateField required label="วันนัด" value={f.jobDate} onChange={(e) => setF({ ...f, jobDate: e.target.value })} InputLabelProps={{ shrink: true }} {...fe("jobDate")} />
             <TextField label="เวลา" type="time" value={f.jobTime} onChange={(e) => setF({ ...f, jobTime: e.target.value })} InputLabelProps={{ shrink: true }} {...fe("jobTime")} />
           </Stack>
-          <TextField label="ชื่องาน" placeholder={`${quotation.customerName} — ตาม ${quotation.quotationNo}`} value={f.jobName} onChange={(e) => setF({ ...f, jobName: e.target.value })} {...fe("jobName")} />
+          <TextField label="ชื่องาน" placeholder={`${quotation.customerName} — ตาม ${quotation.quotationNo}`} value={f.jobName} onChange={(e) => setF({ ...f, jobName: e.target.value })} {...fe("jobName")} inputProps={{ maxLength: TEXT_LIMITS.jobName }} />
           <TextField
             label="ที่อยู่ติดตั้ง"
             placeholder="เว้นว่าง = ใช้ที่อยู่สาขาของใบเสนอราคา"
@@ -134,7 +135,7 @@ export default function QuotationOpenJobDialog({
             onChange={(e) => setF({ ...f, installAddress: e.target.value })}
             {...fe("installAddress")}
           />
-          <TextField label="หมายเหตุ" multiline minRows={2} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          <TextField label="หมายเหตุ" multiline minRows={2} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} inputProps={{ maxLength: TEXT_LIMITS.openJobNote }} />
         </Stack>
       </DialogContent>
       <DialogActions>

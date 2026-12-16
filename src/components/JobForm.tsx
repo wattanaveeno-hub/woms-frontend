@@ -363,13 +363,14 @@ export function CustomerSitePicker({
   );
 }
 
-const grid2 = { display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: "16px 24px" } as const;
+const grid2 = { display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" } /* QA-027: 1fr บนมือถือขยายตามช่องวันที่/เวลา → ล้น 320 px */, gap: "16px 24px" } as const;
 const full = { gridColumn: "1 / -1" } as const;
 
 /** ป้ายเหนือช่อง (ENTECH DS .f label) */
 function lab(htmlFor: string, text: string, req = false) {
   return (
-    <Box component="label" htmlFor={htmlFor} sx={{ display: "block", fontSize: 13, fontWeight: 600, color: t.slate, mb: 0.5 }}>
+    // QA-028 (รอบ 3): id ของป้าย ให้ Select (role=combobox) อ้างด้วย labelId — label htmlFor ใช้กับ div ไม่ได้ (axe aria-input-field-name)
+    <Box component="label" id={`${htmlFor}-label`} htmlFor={htmlFor} sx={{ display: "block", fontSize: 13, fontWeight: 600, color: t.slate, mb: 0.5 }}>
       {text}
       {req ? <Box component="i" sx={{ color: t.danger, fontStyle: "normal" }}> *</Box> : null}
     </Box>
@@ -759,7 +760,7 @@ export default function JobForm({
             <Box>
               {lab(fid("salesPerson"), "เซลล์ผู้รับผิดชอบ", !!options.salespeople?.length)}
               {options.salespeople?.length ? (
-                <TextField select required disabled={readOnly} {...fe("salesPerson")} value={v.salesPerson} onChange={(e) => set("salesPerson", e.target.value)} SelectProps={{ displayEmpty: true }}>
+                <TextField select required disabled={readOnly} {...fe("salesPerson")} value={v.salesPerson} onChange={(e) => set("salesPerson", e.target.value)} SelectProps={{ displayEmpty: true, labelId: `${fid("salesPerson")}-label` }}>
                   <MenuItem value="">— เลือกเซลล์ —</MenuItem>
                   {withCurrent(options.salespeople, v.salesPerson).map((t) => (
                     <MenuItem key={t} value={t}>
@@ -773,7 +774,7 @@ export default function JobForm({
             </Box>
             <Box>
               {lab(fid("customerType"), "ประเภทลูกค้า")}
-              <TextField select disabled={readOnly} {...fe("customerType")} value={v.customerType ?? ""} onChange={(e) => set("customerType", e.target.value as JobFormValues["customerType"])} SelectProps={{ displayEmpty: true }}>
+              <TextField select disabled={readOnly} {...fe("customerType")} value={v.customerType ?? ""} onChange={(e) => set("customerType", e.target.value as JobFormValues["customerType"])} SelectProps={{ displayEmpty: true, labelId: `${fid("customerType")}-label` }}>
                 <MenuItem value="">— ไม่ระบุ —</MenuItem>
                 <MenuItem value="IN">เครื่อง ETE</MenuItem>
                 <MenuItem value="OUT">เครื่องลูกค้า</MenuItem>
@@ -868,7 +869,7 @@ export default function JobForm({
             {isRemove ? (
               <Box>
                 {lab(fid("jobSubType"), "ประเภทย่อย (ซ่อมถอน)", true)}
-                <TextField select required disabled={readOnly} {...fe("jobSubType")} value={v.jobSubType} onChange={(e) => set("jobSubType", e.target.value as JobFormValues["jobSubType"])} SelectProps={{ displayEmpty: true }}>
+                <TextField select required disabled={readOnly} {...fe("jobSubType")} value={v.jobSubType} onChange={(e) => set("jobSubType", e.target.value as JobFormValues["jobSubType"])} SelectProps={{ displayEmpty: true, labelId: `${fid("jobSubType")}-label` }}>
                   <MenuItem value="">— เลือก —</MenuItem>
                   {options.jobSubTypes.map((o) => (
                     <MenuItem key={o.value} value={o.value}>
@@ -924,7 +925,7 @@ export default function JobForm({
             <Box sx={full}>
               {lab(fid("technicianTeam"), "ทีมช่าง", true)}
               {options.teams.length ? (
-                <TextField select required disabled={readOnly} {...fe("technicianTeam")} value={v.technicianTeam} onChange={(e) => set("technicianTeam", e.target.value)} SelectProps={{ displayEmpty: true }}>
+                <TextField select required disabled={readOnly} {...fe("technicianTeam")} value={v.technicianTeam} onChange={(e) => set("technicianTeam", e.target.value)} SelectProps={{ displayEmpty: true, labelId: `${fid("technicianTeam")}-label` }}>
                   <MenuItem value="">— เลือกทีม —</MenuItem>
                   {withCurrent(options.teams, v.technicianTeam).map((tm) => (
                     <MenuItem key={tm} value={tm}>

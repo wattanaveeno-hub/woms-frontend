@@ -1,5 +1,6 @@
 "use client";
 
+import { greet } from "@/lib/greeting";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Box from "@mui/material/Box";
@@ -139,7 +140,7 @@ export default function MobileHome() {
           <Box sx={{ mb: 2 }}>
             <Typography variant="body2">{fmtDate(t)}</Typography>
             <Typography variant="h1" sx={{ fontSize: 22, lineHeight: 1.3 }}>
-              {has("jobs:view_all") ? "งานที่ต้องติดตาม" : `สวัสดีช่าง${user?.name ?? ""}`}
+              {has("jobs:view_all") ? "งานที่ต้องติดตาม" : greet("สวัสดีช่าง", user?.name)}
               <br />
               {loading ? "กำลังโหลด…" : `วันนี้มี ${todays.length} งาน เสร็จแล้ว ${done}`}
             </Typography>
@@ -338,6 +339,7 @@ function MobileJobList({
   const late = sorted.filter((j) => j.jobDate && j.jobDate < t && notDone(j));
   const todays = sorted.filter((j) => j.jobDate === t);
   const next = todays.find((j) => j.stage === "IN_PROGRESS") ?? todays.find(notDone) ?? late[0];
+  const nextLate = !!next?.jobDate && next.jobDate < t;
   const tomorrow = sorted.filter((j) => j.jobDate === tm);
   const later = sorted.filter((j) => !j.jobDate || j.jobDate > tm);
   const pending = (j: JobListItem) => !j.stage || j.stage === "OPEN";
@@ -395,12 +397,13 @@ function MobileJobList({
       {next ? (
         <Box
           component="section"
-          aria-label="งานถัดไป"
+          aria-label={nextLate ? "งานค้าง เลยนัด" : "งานถัดไป"}
           sx={{ bgcolor: "#fff", border: 2, borderColor: "primary.main", borderRadius: 3, p: 2, display: "flex", flexDirection: "column", gap: 1.5 }}
         >
           <Stack direction="row" justifyContent="space-between" alignItems="center">
-            <Typography sx={{ fontSize: 13, fontWeight: 700, color: "#14432a" }}>
-              {next.stage === "IN_PROGRESS" ? "กำลังทำ" : "งานถัดไป"} · {next.jobDate === t ? next.jobTime || "วันนี้" : fmtDate(next.jobDate)}
+            <Typography sx={{ fontSize: 13, fontWeight: 700, color: nextLate ? "#b3261e" : "#14432a" }}>
+              {/* QA-017: ไม่มีงานวันนี้ → การ์ดแสดงงานค้างที่เลยนัด (ตามเดิม) แต่ป้ายต้องบอกว่าเลยนัด ไม่ใช่ "งานถัดไป" */}
+              {next.stage === "IN_PROGRESS" ? "กำลังทำ" : nextLate ? "งานค้าง เลยนัด" : "งานถัดไป"} · {next.jobDate === t ? next.jobTime || "วันนี้" : fmtDate(next.jobDate)}
             </Typography>
             <JobStatusChip status={next.status} />
           </Stack>

@@ -5,6 +5,7 @@
 //   ขั้นที่ 1 กรอกข้อมูล → ขั้นที่ 2 ระบบค้นเครื่องที่อาจซ้ำ (ลูกค้า สาขา ยี่ห้อ SN จุดวาง รหัสเครื่องลูกค้า)
 //   → ใช้ Record เดิม หรือยืนยันว่าเป็นเครื่องคนละตัว แล้วจึงบันทึก · ไม่ทราบ SN = Pending Serial (รหัสภายใน)
 // ---------------------------------------------------------------------------
+import { canListUsers } from "@/lib/fetchGuards";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/AuthContext";
@@ -65,7 +66,8 @@ export default function ExternalEquipmentDialog({
     setErr(null);
     api.listCustomerSites(customerId, { activeOnly: true }).then((r) => setSites(r.items)).catch(() => setSites([]));
     api.listEquipmentModels().then((r) => setModels(r.items)).catch(() => setModels([]));
-    if (has("pm:manage"))
+    // QA-010: GET /api/users ต้องมี users:view/manage (Admin ไม่มี → เดิมได้ 403)
+    if (has("pm:manage") && canListUsers(has))
       api.listUsers().then((r) => setTechs(r.items.filter((u: any) => u.role === "tech" && u.active !== false).map((u) => ({ id: u.id, name: u.name })))).catch(() => setTechs([]));
   }, [open, customerId, has]);
   useEffect(() => setF((p) => ({ ...p, siteId: siteId ?? p.siteId })), [siteId]);

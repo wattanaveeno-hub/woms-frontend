@@ -1,5 +1,6 @@
 "use client";
 
+import { quotationStageFallback } from "@/lib/quotationStage";
 import { useCallback, useEffect, useState } from "react";
 import { useServerPage } from "@/lib/useServerPage";
 import { fmtDate } from "@/lib/date";
@@ -110,6 +111,17 @@ export default function QuotationsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Full QA 16 ธ.ค. 69 (QA-020): เปิดหน้าโดยไม่ได้เลือกขั้นเอง แล้วขั้นเริ่มต้น "ส่งแล้ว รอลูกค้าตอบ" ว่าง → แสดงทั้งหมดแทนหน้าว่าง
+  const explicitStage = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (explicitStage.current === null) explicitStage.current = new URLSearchParams(window.location.search).has("stage");
+    const fb = quotationStageFallback({ explicit: explicitStage.current, current: stage, stages });
+    if (fb) {
+      explicitStage.current = true; // เปลี่ยนครั้งเดียว — หลังจากนี้ถือว่าเป็นการเลือกของผู้ใช้
+      setF({ stage: fb });
+    }
+  }, [stages, stage, setF]);
 
   const columns: WomsColumn<Quotation>[] = [
     { key: "no", label: "เลขที่", sortValue: (x) => x.quotationNo, render: (x) => <Link href={`/quotations/${x.id}`} className="code" onClick={(e) => e.stopPropagation()}>{x.quotationNo}</Link> },

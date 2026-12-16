@@ -119,7 +119,7 @@ function InventoryInner() {
           {byWh.length === 0 ? (
             <Typography variant="body2">ยังไม่มีเครื่องในคลัง</Typography>
           ) : (
-            <Box sx={{ overflowX: "auto" }}>
+            <Box sx={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label="ตาราง — เลื่อนซ้ายขวาได้" /* QA-028 */>
               <Table size="small">
                 <TableHead>
                   <TableRow>

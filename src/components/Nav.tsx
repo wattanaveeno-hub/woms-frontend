@@ -5,6 +5,7 @@
  *   โลโก้ · หน้าหลัก · หมวด (ป้ายเล็กยุบได้) + เมนูมีไอคอน/ตัวนับ · "ตั้งค่า" ชิดล่าง
  *   รายการเมนูและสิทธิ์มาจาก lib/navMenu.ts (ชุดเดียวกับที่ทดสอบ) — ที่ sidebar:false อยู่ในหน้า /settings
  */
+import { canChatRoomsSummary } from "@/lib/fetchGuards";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Box from "@mui/material/Box";
@@ -138,7 +139,8 @@ export default function Nav() {
 
   // ตัวนับห้องแชทที่ยังไม่อ่าน
   useEffect(() => {
-    if (status !== "authed" || !FEATURES.chat) return;
+    // QA-010: /api/chat/rooms/summary ต้องมี jobs:view (store ไม่มี → เดิมได้ 403 ทุกหน้า)
+    if (status !== "authed" || !FEATURES.chat || !canChatRoomsSummary(has)) return;
     let active = true;
     const loadUnread = () => {
       api
@@ -158,7 +160,7 @@ export default function Nav() {
       window.removeEventListener("woms:chat-read", loadUnread);
       window.removeEventListener("focus", loadUnread);
     };
-  }, [status]);
+  }, [status, has]);
 
   // ตัวนับแชทกลุ่ม + คิวช่างที่รอผู้ใช้คนนี้ (Chat & Queue v1)
   useEffect(() => {

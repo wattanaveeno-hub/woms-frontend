@@ -75,6 +75,21 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/*
+ * Full QA 16 ธ.ค. 69 (QA-004 · WCAG 1.4.10 Reflow): ข้อความยาวไม่มีช่องว่าง (URL/อีเมล/เลขอ้างอิง/ชื่อที่พิมพ์ติดกัน)
+ * ต้องตัดบรรทัดได้ ไม่ดันหน้าให้ล้นแนวนอนที่ 320 px · ตาราง (table/td/th) คงพฤติกรรมเดิม ไม่ให้คอลัมน์ถูกบีบ —
+ * ตารางมีกล่องเลื่อนแนวนอนของตัวเอง · ป้าย (Chip) ไม่กว้างเกินกล่อง (ข้อความยาวถูกตัดด้วย … ตามแบบ MUI)
+ */
+/* รอบ 2 (QA-025): เดิมใช้ anywhere ทั้งหน้า → คำไทย/รหัสรุ่นถูกตัดกลางคำในกล่อง flex ทั้งที่มีที่ว่าง
+ * ตอนนี้: break-word ทั้งหน้า (ตัดกลางคำเฉพาะคำที่ยาวเกินบรรทัดจริง ไม่ลดความกว้างขั้นต่ำของกล่อง)
+ * + anywhere เฉพาะจุดที่แสดงข้อความอิสระของผู้ใช้ในกล่อง flex (class .woms-wrap-any) */
+body { overflow-wrap: break-word; }
+table, th, td { overflow-wrap: normal; }
+.woms-wrap-any { overflow-wrap: anywhere; min-width: 0; }
+/* QA-025: รหัสรุ่น/ประเภทเครื่อง/SN เป็นหน่วยเดียว — ไม่ตัดที่ขีด (-) หรือกลางคำไทย ถ้ายังพอวางในบรรทัดได้ (ยาวเกินบรรทัดจึงตัด) */
+.woms-token { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.MuiChip-root { max-width: 100%; }
+
 a { color: var(--accent-ink); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
@@ -714,6 +729,20 @@ a.kpi-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
 .doc-chip.void { background: #fbeceb; color: #a8322a; }
 .doc-chip.wait { background: #fff3dc; color: #8a5a00; }
 @media (max-width: 600px) { .doc-stage { padding: 8px; border-radius: 8px; } }
+/*
+ * Full QA รอบ 3 (QA-027): หน้าเอกสาร (ใบเสนอราคา/บิล/เอกสาร) เป็นแบบกระดาษ A4 กว้างสูงสุด 794 px — บนจอ ≤ 600 px
+ * ลดระยะขอบ/ขนาดตัวอักษรให้อ่านได้โดยไม่ล้นแนวนอน · ใช้เฉพาะ screen ไม่กระทบการพิมพ์/PDF (@media print ด้านล่างคงเดิม)
+ */
+@media screen and (max-width: 600px) {
+  .doc { padding: 16px 12px; font-size: 13px; line-height: 1.6; }
+  .doc-toolbar { flex-wrap: wrap; gap: 8px; }
+  .doc-row-between { flex-wrap: wrap; }
+  .doc-kv-key { width: 72px; }
+  .doc-kv td { overflow-wrap: anywhere; }
+  .doc-table th, .doc-table td { padding: 4px 4px; font-size: 11.5px; overflow-wrap: anywhere; }
+  .doc-signs { gap: 12px; }
+  .doc-sign { min-width: 110px; }
+}
 
 /* ---- print ---- */
 .print-only { display: none; }

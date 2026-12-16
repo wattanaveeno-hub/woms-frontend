@@ -89,7 +89,7 @@ async function safe<T>(p: Promise<T>): Promise<T | null> {
  * ข้อมูล · สิทธิ์ (dashboardFetchPlan) · ลิงก์กรอง · Export เหมือนเดิมทุกอย่าง — ย้ายตำแหน่งเท่านั้น
  */
 export default function DashboardOverview() {
-  const { status, has } = useAuth();
+  const { status, has, user } = useAuth();
   const [hc, setHc] = useState<any>(null);
   const [hcFail, setHcFail] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -125,7 +125,7 @@ export default function DashboardOverview() {
       // FE-02 (O-01): เรียกเฉพาะ endpoint ที่บทบาทมีสิทธิ์ — ไม่ยิงแล้วรอ 403 (ACCESS_DENIED ใน Activity Log)
       //   ไม่มีสิทธิ์ = null = ไม่แสดงการ์ดกลุ่มนั้น (ผลบนจอเท่าเดิม) · safe() คงไว้เป็นชั้นที่สอง
       //   HIDE-01 — คิวช่างซ่อนอยู่ (FEATURES.techQueue) ไม่เรียก API คิวและไม่แสดงการ์ดคิว
-      const plan = dashboardFetchPlan(has, FEATURES);
+      const plan = dashboardFetchPlan(has, FEATURES, user?.role); // QA-010
       const skip = Promise.resolve(null);
       const [s, c, j, q, bk, doc, ed, jd] = await Promise.all([
         plan.equipmentSummary ? safe(api.equipmentSummary()) : skip,
@@ -151,7 +151,7 @@ export default function DashboardOverview() {
     return () => {
       active = false;
     };
-  }, [status, has]);
+  }, [status, has, user?.role]);
 
   // render charts when highcharts + data ready
   useEffect(() => {

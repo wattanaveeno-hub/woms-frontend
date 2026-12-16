@@ -160,11 +160,11 @@ function FinanceCardInner({ equipmentId }: { equipmentId: string }) {
         <Alert severity="error" sx={{ mb: 2 }} data-testid="margin-install-charge-missing">
           <AlertTitle>{MISSING_INSTALL_CHARGE}</AlertTitle>
           รายรับติดตั้งของเครื่องต่อไปนี้ยังไม่ถูกนับ (ไม่ได้คิดเป็น 0) — ผู้ดูแลข้อมูลตั้งราคาค่าติดตั้งของรุ่นได้ที่{" "}
-          <Link href="/master">ข้อมูลพื้นฐาน › รุ่นเครื่อง</Link>
+          <Link href="/master" style={{ textDecoration: "underline" }}>ข้อมูลพื้นฐาน › รุ่นเครื่อง</Link>
           <Box component="ul" sx={{ m: 0, pl: 2 }}>
             {data.installChargeIssues.map((x) => (
               <li key={x.lineId}>
-                <Link href={`/jobs/${x.jobId}`}>{x.jobId}</Link> · {x.serial} · {x.model || "-"} — {x.message}
+                <Link href={`/jobs/${x.jobId}`} style={{ textDecoration: "underline" }}>{x.jobId}</Link> · <span className="woms-token">{x.serial}</span> · <span className="woms-token">{x.model || "-"}</span> — {x.message}
               </li>
             ))}
           </Box>
@@ -177,7 +177,7 @@ function FinanceCardInner({ equipmentId }: { equipmentId: string }) {
           <Box component="ul" sx={{ m: 0, pl: 2 }}>
             {costRefs.map((c) => (
               <li key={c.lineId}>
-                <Link href={`/jobs/${c.jobId}`}>{c.jobId}</Link> · {c.model || "-"} — ต้นทุนมาตรฐาน{" "}
+                <Link href={`/jobs/${c.jobId}`} style={{ textDecoration: "underline" }}>{c.jobId}</Link> · <span className="woms-token">{c.model || "-"}</span> — ต้นทุนมาตรฐาน{" "}
                 <span className="mono">{typeof c.standardCost === "number" ? `${baht(c.standardCost)} บาท` : "ยังไม่มีค่าที่อนุมัติ"}</span>
                 {c.actualPartsCost ? (
                   <>

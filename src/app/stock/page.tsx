@@ -73,7 +73,7 @@ function PartThumb({ src, alt, size = 40, onOpen }: { src?: string; alt: string;
   const sx = { width: size, height: size, flexShrink: 0, borderRadius: 1, border: 1, borderColor: "divider" } as const;
   if (!src) {
     return (
-      <Box sx={{ ...sx, display: "grid", placeItems: "center", color: "text.disabled" }} aria-label="ไม่มีรูป">
+      <Box sx={{ ...sx, display: "grid", placeItems: "center", color: "text.disabled" }} role="img" aria-label="ไม่มีรูป">
         <ImageNotSupportedIcon fontSize="small" />
       </Box>
     );

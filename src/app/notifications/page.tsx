@@ -6,6 +6,7 @@
 // รวมการแจ้งเตือนที่ requirement ระบุไว้: ใบงานเลยนัด +6 ชม., PM ใกล้/ถึง/เกินกำหนด,
 // สัญญาใกล้หมดอายุ/ค้างชำระ — สร้างโดยตัวตั้งเวลาฝั่งเซิร์ฟเวอร์
 
+import { canPushVapid } from "@/lib/fetchGuards";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
@@ -42,7 +43,7 @@ export default function NotificationsPage() {
   // Phase 7 (ENTECH design "Notifications"): เพิ่มแท็บ "เพื่อทราบ" และ "ทำแล้ว" — คงแท็บเดิม (ต้องดำเนินการ / ยังไม่อ่าน / ทั้งหมด) ของ FB-16/R3-N2
   const [view, setView] = useState<"action" | "info" | "done" | "unread" | "all">("action");
   const { status } = useAuth();
-  const push = useWebPush(status === "authed");
+  const push = useWebPush(status === "authed" && canPushVapid(has)); // QA-010
   // R3-N2 (Round 3): กระดิ่ง (ทางเข้าเดียวหลัง D-20 ซ่อนเมนู) เปิดด้วย ?view=unread — ตัวเลขบนกระดิ่งนับ "ยังไม่อ่าน"
   //   รวมแจ้งเตือนเพื่อทราบ เช่น ถูกแท็กในแชท (D-13) ซึ่งมุมมอง "ต้องดำเนินการ" ไม่แสดง
   useEffect(() => {

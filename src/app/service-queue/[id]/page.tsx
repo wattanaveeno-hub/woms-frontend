@@ -944,7 +944,7 @@ function ServiceQueueDetailInner() {
       </Grid>
 
       <WomsFormSection title={q.jobId ? `เครื่องในใบงาน ${q.jobId}` : `รายการเครื่อง (${q.items.length})`}>
-        <Box sx={{ overflowX: "auto" }}>
+        <Box sx={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label="ตาราง — เลื่อนซ้ายขวาได้" /* QA-006 scrollable-region-focusable */>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -1047,7 +1047,7 @@ function ServiceQueueDetailInner() {
             ยังไม่มีรอบนัด (รอ Admin จัดช่าง)
           </Typography>
         ) : (
-          <Box sx={{ overflowX: "auto" }}>
+          <Box sx={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label="ตาราง — เลื่อนซ้ายขวาได้" /* QA-006 scrollable-region-focusable */>
             <Table size="small">
               <TableHead>
                 <TableRow>

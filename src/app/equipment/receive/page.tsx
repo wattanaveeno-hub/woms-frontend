@@ -757,7 +757,7 @@ function ReceivePageInner() {
         ) : receipts.length === 0 ? (
           <WomsEmptyState title={q ? "ไม่พบใบรับที่ตรงกับคำค้น" : "ยังไม่มีใบรับเครื่อง"} description={q ? undefined : "ใบรับที่บันทึกจากหน้านี้จะแสดงที่นี่"} />
         ) : (
-          <Box sx={{ overflowX: "auto" }}>
+          <Box sx={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label="ตาราง — เลื่อนซ้ายขวาได้" /* QA-006 scrollable-region-focusable */>
             <Table size="small">
               <TableHead>
                 <TableRow>
@@ -901,7 +901,7 @@ function ReceiptMonthlyCard({ refreshKey }: { refreshKey: number }) {
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
         ใหม่ {cur?.newMachines ?? 0} · เก่า {cur?.usedMachines ?? 0} · {cur?.receipts ?? 0} ใบรับ · ยังไม่มี SN {cur?.tempSerial ?? 0} — ไม่นับเครื่องที่ยกเลิกการรับแล้ว
       </Typography>
-      <Box sx={{ overflowX: "auto" }}>
+      <Box sx={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label="ตาราง — เลื่อนซ้ายขวาได้" /* QA-006 scrollable-region-focusable */>
         <Table size="small">
           <TableHead>
             <TableRow>

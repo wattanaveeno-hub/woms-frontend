@@ -254,18 +254,18 @@ export default function MobileJobPage() {
               equipment.length > 0 ? (
                 equipment.map((e, i) => (
                   <Box key={e.id} sx={{ mb: 0.5 }}>
-                    <span className="code">{e.serial || "—"}</span>
+                    <span className="code woms-token">{e.serial || "—"}</span>
                     {!e.hasRealSerial ? (
                       <Box component="span" sx={{ ml: 0.75 }}>
                         <NeedsSerialChip />
                       </Box>
                     ) : null}
-                    {e.model ? <Typography component="span" variant="body2"> · {e.model}</Typography> : null}
+                    {e.model ? <Typography component="span" variant="body2"> · <span className="woms-token">{e.model}</span></Typography> : null}
                     {/* D-19: ลำดับ + ท้าย SN แยกเครื่องรุ่นเดียวกัน */}
-                    <Typography component="span" variant="caption" className="code" sx={{ ml: 0.75 }} data-testid="machine-ident">
+                    <Typography component="span" variant="caption" className="code" sx={{ ml: 0.75, whiteSpace: "nowrap" }} data-testid="machine-ident">
                       {identLabels[i]}
                     </Typography>
-                    {e.machineType ? <Typography component="span" variant="body2"> · {e.machineType}</Typography> : null}
+                    {e.machineType ? <Typography component="span" variant="body2"> · <span className="woms-token">{e.machineType}</span></Typography> : null}
                   </Box>
                 ))
               ) : job.filterUnit ? (

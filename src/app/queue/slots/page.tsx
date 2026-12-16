@@ -167,7 +167,7 @@ export default function SlotsPage() {
           {canManageAll ? (
             <div className="field">
               <label>ช่าง</label>
-              <select className="select" value={techId} onChange={(e) => setTechId(e.target.value)}>
+              <select className="select" aria-label="ช่าง" value={techId} onChange={(e) => setTechId(e.target.value)}>
                 <option value="">— ตัวฉันเอง —</option>
                 {techs.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -183,11 +183,11 @@ export default function SlotsPage() {
           </div>
           <div className="field">
             <label>จำนวนวัน</label>
-            <input className="input" type="number" min={1} max={60} inputMode="numeric" placeholder="7" value={bulkDays || ""} onChange={(e) => setBulkDays(Number(e.target.value))} />
+            <input className="input" aria-label="จำนวนวัน" type="number" min={1} max={60} inputMode="numeric" placeholder="7" value={bulkDays || ""} onChange={(e) => setBulkDays(Number(e.target.value))} />
           </div>
           <div className="field">
             <label>โซนที่รับ</label>
-            <input className="input" list="slot-zone-options" value={bulkZone} onChange={(e) => setBulkZone(e.target.value)} placeholder="เว้นว่าง = ทุกโซน" />
+            <input className="input" aria-label="โซนที่รับ" list="slot-zone-options" value={bulkZone} onChange={(e) => setBulkZone(e.target.value)} placeholder="เว้นว่าง = ทุกโซน" />
             <datalist id="slot-zone-options">
               {(options?.zones ?? []).map((z) => (
                 <option key={z} value={z} />
@@ -196,7 +196,7 @@ export default function SlotsPage() {
           </div>
           <div className="field">
             <label>คิวต่อช่วงเวลา</label>
-            <input className="input" type="number" min={1} max={20} inputMode="numeric" placeholder="1" value={bulkCapacity || ""} onChange={(e) => setBulkCapacity(Number(e.target.value))} />
+            <input className="input" aria-label="คิวต่อช่วงเวลา" type="number" min={1} max={20} inputMode="numeric" placeholder="1" value={bulkCapacity || ""} onChange={(e) => setBulkCapacity(Number(e.target.value))} />
           </div>
           <div className="field">
             <label>ข้ามเสาร์–อาทิตย์</label>
@@ -217,7 +217,7 @@ export default function SlotsPage() {
         <DateField size="small" value={from} onChange={(e) => setFrom(e.target.value)} sx={{ maxWidth: 190 }} />
         <DateField size="small" value={to} onChange={(e) => setTo(e.target.value)} sx={{ maxWidth: 190 }} />
         {canManageAll ? (
-          <select className="select" value={techId} onChange={(e) => setTechId(e.target.value)}>
+          <select className="select" aria-label="กรองตามช่าง" value={techId} onChange={(e) => setTechId(e.target.value)}>
             <option value="">ช่างทุกคน</option>
             {techs.map((t) => (
               <option key={t.id} value={t.id}>

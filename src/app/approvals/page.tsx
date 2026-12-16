@@ -45,11 +45,14 @@ function ChangesTable({ cr }: { cr: ChangeRequest }) {
       aria-label={`การเปลี่ยนแปลงของ ${cr.requestNo}`}
       sx={{ display: "grid", gridTemplateColumns: "minmax(110px, 160px) 1fr 1fr", border: "1px solid #e2e7ec", borderRadius: 1, overflow: "hidden" }}
     >
-      {["ข้อมูล", "ก่อน", "หลัง"].map((h) => (
-        <Box key={h} role="columnheader" sx={{ ...cell, borderTop: 0, bgcolor: "#fafcfd", fontWeight: 600, color: "#51626f", fontSize: 13 }}>
-          {h}
-        </Box>
-      ))}
+      {/* Full QA 16 ธ.ค. 69 (QA-005): columnheader ต้องอยู่ใน role="row" (axe aria-required-children / aria-required-parent) */}
+      <Box role="row" sx={{ display: "contents" }}>
+        {["ข้อมูล", "ก่อน", "หลัง"].map((h) => (
+          <Box key={h} role="columnheader" sx={{ ...cell, borderTop: 0, bgcolor: "#fafcfd", fontWeight: 600, color: "#51626f", fontSize: 13 }}>
+            {h}
+          </Box>
+        ))}
+      </Box>
       {cr.changes.map((c) => (
         <Box key={c.field} role="row" sx={{ display: "contents" }}>
           <Box role="cell" sx={cell}>{c.field}</Box>

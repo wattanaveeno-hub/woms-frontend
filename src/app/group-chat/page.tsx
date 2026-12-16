@@ -63,6 +63,7 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import Paper from "@mui/material/Paper";
@@ -889,9 +890,10 @@ function GroupChatInner() {
   const groupList = (
     <Paper variant="outlined" sx={{ height: "100%", overflowY: "auto" }}>
       <List dense disablePadding>
+        {/* Full QA 16 ธ.ค. 69 (QA-006 · axe list): ลูกของ <ul> ต้องเป็น <li> — ห่อลิงก์ด้วย ListItem */}
         {groups.map((g) => (
+          <ListItem key={g.groupKey} disablePadding>
           <ListItemButton
-            key={g.groupKey}
             selected={g.groupKey === active}
             component={Link}
             href={`/group-chat?g=${encodeURIComponent(g.groupKey)}`}
@@ -920,6 +922,7 @@ function GroupChatInner() {
               secondaryTypographyProps={{ noWrap: true }}
             />
           </ListItemButton>
+          </ListItem>
         ))}
       </List>
     </Paper>
@@ -1365,7 +1368,7 @@ function GroupChatInner() {
         <DialogContent>
           <List dense>
             {members.map((m) => (
-              <Stack key={m.id} direction="row" spacing={1.5} alignItems="center" sx={{ py: 0.5 }}>
+              <Stack key={m.id} component="li" direction="row" spacing={1.5} alignItems="center" sx={{ py: 0.5 }}>
                 <UserAvatar userId={m.id} name={m.name} size={36} />
                 <ListItemText primary={m.name} secondary={ROLE_LABEL[m.role] ?? m.role} />
               </Stack>

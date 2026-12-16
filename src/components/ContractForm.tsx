@@ -563,7 +563,8 @@ export default function ContractForm({
                   error={!!geoErr || geoFe.error || !!fe("siteLng").error}
                   helperText={
                     geoErr ?? (geoFe.error ? geoFe.helperText : fe("siteLng").error ? fe("siteLng").helperText : (
-                      <a href={mapHref} target="_blank" rel="noreferrer">
+                      // QA-006 (WCAG 2.5.8 target-size): พื้นที่กดสูงอย่างน้อย 24px
+                      <a href={mapHref} target="_blank" rel="noreferrer" style={{ display: "inline-block", minHeight: 24, paddingTop: 2, paddingBottom: 2 }}>
                         ปักหมุดบน Google Map
                       </a>
                     ))

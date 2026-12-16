@@ -64,7 +64,7 @@ function EventCard({ e, compact = false, showTeam = false }: { e: CalendarEvent;
     <Box
       component={Link}
       href={`/jobs/${e.jobId}`}
-      aria-label={`${e.time || ""} ${jobTypeLabel[e.jobType]} ${e.title}${tag ? ` (${tag})` : ""}`}
+      // Full QA 16 ธ.ค. 69 (QA-006 · WCAG 2.5.3): ชื่อของลิงก์มาจากข้อความที่เห็น (เวลา · สถานะ · ชื่องาน · ประเภท) — เดิม aria-label เรียงคำต่างจากที่เห็น
       sx={{
         display: "flex",
         flexDirection: "column",
@@ -119,6 +119,9 @@ function EventCard({ e, compact = false, showTeam = false }: { e: CalendarEvent;
     </Box>
   );
 }
+
+/** ข้อความสำหรับ screen reader เท่านั้น (ไม่แสดงบนจอ) */
+const srOnly = { border: 0, clip: "rect(0 0 0 0)", height: "1px", margin: "-1px", overflow: "hidden", padding: 0, position: "absolute", whiteSpace: "nowrap", width: "1px" } as const;
 
 function Legend() {
   const sw = (sx: object) => <Box component="span" aria-hidden sx={{ width: 14, height: 14, borderRadius: 0.5, border: "1px solid", flexShrink: 0, ...sx }} />;
@@ -323,7 +326,7 @@ export default function CalendarPage() {
                 key={d}
                 onClick={() => setSelectedDay(d)}
                 aria-pressed={sel}
-                aria-label={`${DOW_FULL[i]} ${dayMonthLabel(d)} · ${n ? `${n} นัด` : "ไม่มีงาน"}`}
+                // QA-006 (WCAG 2.5.3): ชื่อปุ่มมาจากข้อความที่เห็น + ส่วนที่ซ่อนสำหรับ screen reader (ชื่อวันเต็ม/เดือน)
                 data-testid={`calendar-day-${d}`}
                 sx={{
                   minHeight: 76,
@@ -341,10 +344,12 @@ export default function CalendarPage() {
                 }}
               >
                 <Box component="span" sx={{ fontSize: 12 }}>
-                  {DOW[i]}
+                  <span aria-hidden="true">{DOW[i]}</span>
+                  <Box component="span" sx={srOnly}>{`${DOW_FULL[i]} `}</Box>
                 </Box>
                 <Box component="span" sx={{ fontSize: 18, lineHeight: 1.2, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
                   {Number(d.slice(8, 10))}
+                  <Box component="span" sx={srOnly}>{`/${Number(d.slice(5, 7))} `}</Box>
                 </Box>
                 <Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: sel ? "inherit" : n ? "primary.main" : "text.secondary" }}>
                   {n ? `${n} นัด` : "ว่าง"}

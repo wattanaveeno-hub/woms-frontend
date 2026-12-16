@@ -219,7 +219,8 @@ export default function JobDetailPage() {
         back={{ href: "/jobs", label: "งานทั้งหมด" }}
         title={
           <Stack direction="row" spacing={1.5} alignItems="center" component="span" flexWrap="wrap" useFlexGap>
-            <span>{job.jobName || job.jobId}</span>
+            {/* QA-004/QA-025 รอบ 2: ชื่องานเป็นข้อความอิสระ — ตัดกลางคำได้เฉพาะจุดนี้ (ไม่ใช้ทั้งหน้า) */}
+            <span className="woms-wrap-any">{job.jobName || job.jobId}</span>
             <StatusBadge status={job.status} holdReason={job.holdReason ?? ""} />
             {sigBadge ? <Chip size="small" color={sigBadge.tone} label={sigBadge.label} data-testid="job-revision-badge" /> : null}
           </Stack>
