@@ -5,7 +5,7 @@ import { api, ApiError, ApprovalPendingError } from "@/lib/api";
 import type { MasterItem, MasterKind } from "@/lib/types";
 import { masterLabel } from "@/lib/options";
 import { useToast } from "@/components/Toast";
-import BulkImport from "@/components/BulkImport";
+import ImportLinkButton from "@/components/import/ImportLinkButton";
 import { useDialog } from "@/components/Dialog";
 import { parseMoney } from "@/components/FieldErrors";
 import Box from "@mui/material/Box";
@@ -360,19 +360,7 @@ export default function MasterManager({ kind }: { kind: MasterKind }) {
       <WomsFormSection
         title={`เพิ่ม${label}`}
         actions={
-          <BulkImport<string>
-            label={label}
-            templateName={`master-${kind}-template.xlsx`}
-            perm="master:manage"
-            headers={[label]}
-            example={[`ตัวอย่าง${label}`]}
-            toValues={(r) => {
-              const v = (r[label] || Object.values(r)[0] || "").trim();
-              return v ? { ok: true, value: v } : { ok: false, error: "ค่าว่าง" };
-            }}
-            create={(v) => api.createMaster(kind, v)}
-            onDone={load}
-          />
+          <ImportLinkButton href={`/master/${kind}/import`} label={`นำเข้า${label}จาก Excel`} perm="master:manage" />
         }
       >
         <Stack

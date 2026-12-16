@@ -5,7 +5,7 @@ import { useServerPage } from "@/lib/useServerPage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
-import BulkImport from "@/components/BulkImport";
+import ImportLinkButton from "@/components/import/ImportLinkButton";
 import { useAuth } from "@/lib/AuthContext";
 import type { Partner, PartnerType, PartnerFormValues } from "@/lib/types";
 import { partnerTypeLabel } from "@/lib/options";
@@ -95,31 +95,7 @@ export default function PartnersPage() {
         subtitle={loading ? "กำลังโหลด…" : `พบ ${total} ราย`}
         actions={
           <>
-          <BulkImport<PartnerFormValues>
-              label={supplierView ? "ผู้จัดจำหน่าย" : "คู่ค้า"}
-              templateName="partner-template.xlsx"
-              perm="partners:create"
-              headers={["ชื่อ", "ประเภท", "โทร", "อีเมล", "ที่อยู่", "เลขผู้เสียภาษี", "ผู้ติดต่อ", "หมายเหตุ"]}
-              example={["บริษัท ตัวอย่าง จำกัด", "CUSTOMER", "021112222", "info@example.com", "กรุงเทพ", "0105500000000", "คุณเอ", ""]}
-              toValues={(r) => {
-                if (!(r["ชื่อ"] || "").trim()) return { ok: false, error: "ไม่มีชื่อ" };
-                const traw = (r["ประเภท"] || "CUSTOMER").trim();
-                const tmap: Record<string, PartnerType> = { "ลูกค้า": "CUSTOMER", "ผู้ขาย": "SUPPLIER", "ผู้จัดจำหน่าย": "SUPPLIER", "ทั้งคู่": "BOTH" };
-                const codes = ["CUSTOMER", "SUPPLIER", "BOTH"];
-                let type: PartnerType = "CUSTOMER";
-                if (supplierView) type = "SUPPLIER";
-                else if (codes.includes(traw)) type = traw as PartnerType;
-                else if (tmap[traw]) type = tmap[traw];
-                else return { ok: false, error: "ประเภทไม่ถูกต้อง: " + traw };
-                return { ok: true, value: {
-                  name: r["ชื่อ"] || "", type, phone: r["โทร"] || "", email: r["อีเมล"] || "",
-                  address: r["ที่อยู่"] || "", taxId: r["เลขผู้เสียภาษี"] || "",
-                  contactPerson: r["ผู้ติดต่อ"] || "", note: r["หมายเหตุ"] || "",
-                } };
-              }}
-              create={(v) => api.createPartner(v)}
-              onDone={load}
-            />
+          <ImportLinkButton href={supplierView ? "/partners/import?view=supplier" : "/partners/import"} label={supplierView ? "นำเข้าผู้จัดจำหน่ายจาก Excel" : "นำเข้าคู่ค้าจาก Excel"} perm="partners:create" />
             {has("partners:create") ? (
               <Button component={Link} href={`/partners/new?from=${fromKey}`} variant="contained" startIcon={<AddIcon />}>
                 {supplierView ? "เพิ่มผู้จัดจำหน่าย" : "เพิ่มคู่ค้า"}

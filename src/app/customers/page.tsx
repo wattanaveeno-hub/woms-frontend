@@ -26,7 +26,6 @@ import { useAuth } from "@/lib/AuthContext";
 import { apptRelative } from "@/lib/apptRelative";
 import { bangkokToday } from "@/lib/date";
 import { useToast } from "@/components/Toast";
-import CustomerImport from "@/components/CustomerImport";
 import type { CustomerRelation, CustomerSearchResult, CustomerSummaryResponse } from "@/lib/types";
 import { equipmentStatusLabel, partnerTypeLabel } from "@/lib/options";
 import {
@@ -398,12 +397,11 @@ export default function CustomersPage() {
         actions={
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             {has("customers:import_equipment") && (
-              // FB-09: นำเข้าลูกค้า สาขา และเครื่องเดิมจากไฟล์เดียว (ตัวนำเข้าเดิมยังอยู่)
+              // FB-09: นำเข้าลูกค้า สาขา และเครื่องเดิมจากไฟล์เดียว · 16 ธ.ค. 69: ถอดปุ่มนำเข้าลูกค้า/สาขาแบบเดิม (popup) ออก — ใช้หน้านี้หน้าเดียว
               <Button component={Link} href="/customers/import" variant="contained" startIcon={<DownloadIcon sx={{ transform: "rotate(180deg)" }} />}>
                 นำเข้าลูกค้าและเครื่องเดิม
               </Button>
             )}
-            <CustomerImport onDone={loadSummary} />
             {has("partners:export") ? (
               <Button
                 variant="outlined"

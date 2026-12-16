@@ -19,7 +19,7 @@ import AddIcon from "@mui/icons-material/Add";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import ImageNotSupportedIcon from "@mui/icons-material/ImageNotSupported";
 import { api, ApiError } from "@/lib/api";
-import ServerImport from "@/components/ServerImport";
+import ImportLinkButton from "@/components/import/ImportLinkButton";
 import { useAuth } from "@/lib/AuthContext";
 import { useToast } from "@/components/Toast";
 import { partsApi, type PartListRow } from "@/lib/partsApi";
@@ -121,15 +121,7 @@ export default function PartsPage() {
               </Button>
             ) : null}
             {canManage ? (
-              <ServerImport
-                label="อะไหล่"
-                perm="stock:manage"
-                templatePath="/api/parts/import/template.xlsx"
-                templateName="woms-parts-template.xlsx"
-                onImport={(b64, dryRun, name) => api.importParts(b64, dryRun, name)}
-                historyEntity="parts"
-                onDone={() => void load()}
-              />
+              <ImportLinkButton href="/parts/import" label="นำเข้าอะไหล่จาก Excel" perm="stock:manage" />
             ) : null}
             {canManage ? (
               <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>

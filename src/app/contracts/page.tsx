@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
-import ContractImport from "@/components/ContractImport";
+import ImportLinkButton from "@/components/import/ImportLinkButton";
 import { useAuth } from "@/lib/AuthContext";
 import type { Contract, ContractStatus, ContractType } from "@/lib/types";
 import { contractTypeLabel, contractStatusLabel, contractLifecycleLabel, fmtMoney } from "@/lib/options";
@@ -258,8 +258,8 @@ export default function ContractsPage() {
               Export Excel
             </Button>
           ) : null}
-          {/* BR-05 — นำเข้าที่เซิร์ฟเวอร์ (dry-run → ยืนยัน) แทน BulkImport เดิมที่ยิงสร้างทีละแถวจากเบราว์เซอร์ */}
-          <ContractImport onDone={load} />
+          {/* BR-05 · 16 ธ.ค. 69: นำเข้าสัญญาเป็นหน้าเต็ม /contracts/import (ขั้นตอนเดียวกับหน้านำเข้าลูกค้า) */}
+          <ImportLinkButton href="/contracts/import" label="นำเข้าสัญญาจาก Excel" perm="contracts:create" />
             {has("contracts:create") ? (
               <Button component={Link} href="/contracts/new" variant="contained" startIcon={<AddIcon />}>
                 สร้างสัญญา

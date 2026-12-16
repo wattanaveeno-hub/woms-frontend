@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, downloadFile } from "@/lib/api";
 import { useAuth } from "@/lib/AuthContext";
-import ServerImport from "@/components/ServerImport";
+import ImportLinkButton from "@/components/import/ImportLinkButton";
 import EquipmentMultiFilter from "@/components/EquipmentMultiFilter";
 import { useToast } from "@/components/Toast";
 import { num } from "@/lib/xlsx";
@@ -479,15 +479,7 @@ export default function EquipmentPage() {
         subtitle={loading ? "กำลังโหลด…" : `พบ ${total} เครื่อง${tempCount ? ` · ทั้งคลังยังไม่มี SN ${tempCount} เครื่อง` : ""}`}
         actions={
           <>
-            <ServerImport
-              label="เครื่อง"
-              perm="equipment:create"
-              templatePath="/api/equipment/import/template.xlsx"
-              templateName="woms-equipment-template.xlsx"
-              onImport={(b64, dryRun, name) => api.importEquipment(b64, dryRun, name)}
-              historyEntity="equipment"
-              onDone={load}
-            />
+            <ImportLinkButton href="/equipment/import" label="นำเข้าเครื่องจาก Excel" perm="equipment:create" />
             {has("equipment:view") && has("equipment:export") ? (
               <Button
                 variant="outlined"

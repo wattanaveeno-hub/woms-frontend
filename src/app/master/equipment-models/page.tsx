@@ -34,7 +34,7 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import ServerImport from "@/components/ServerImport";
+import ImportLinkButton from "@/components/import/ImportLinkButton";
 import { WomsDataTable, WomsFormSection, WomsPageHeader, WomsPermissionGate, type WomsColumn } from "@/components/woms";
 import NumberInput from "@/components/NumberInput";
 
@@ -366,14 +366,7 @@ function EquipmentModelsPage() {
         subtitle="ประเภท → หมวดหมู่ → รุ่น · ใช้กรองตัวเลือกและเติมค่าอัตโนมัติในฟอร์มเครื่อง/คิว"
         actions={
           // UAT2-02: นำเข้ารุ่นเครื่องจาก Excel (ตรวจก่อน แล้วยืนยันนำเข้า)
-          <ServerImport
-            label="รุ่นเครื่อง"
-            perm="master:manage"
-            templatePath="/api/equipment-models/import/template.xlsx"
-            templateName="woms-equipment-models-template.xlsx"
-            onImport={(b64, dryRun, name) => api.importEquipmentModels(b64, dryRun, name)}
-            onDone={() => void load()}
-          />
+          <ImportLinkButton href="/master/equipment-models/import" label="นำเข้ารุ่นเครื่องจาก Excel" perm="master:manage" />
         }
       />
       {canSeeCost ? (
