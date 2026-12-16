@@ -7,10 +7,10 @@ import { useEffect, useState } from "react";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
 import Link from "next/link";
 import Button from "@mui/material/Button";
-import { api } from "@/lib/api";
+import { api, type JobActionBoard } from "@/lib/api";
 import { useAuth } from "@/lib/AuthContext";
 import DashboardActionBoard from "@/components/DashboardActionBoard";
-import type { Contract, EquipmentDashboard, JobDashboard, JobListItem } from "@/lib/types";
+import type { Contract, EquipmentDashboard, JobDashboard } from "@/lib/types";
 import { FEATURES } from "@/lib/features";
 import { dashboardFetchPlan } from "@/lib/fetchGuards";
 import { WomsLoadingState } from "@/components/woms";
@@ -27,7 +27,7 @@ export default function DashboardPage() {
   const { status, has } = useAuth();
   const [loading, setLoading] = useState(true);
   const [contracts, setContracts] = useState<Contract[] | null>(null);
-  const [jobs, setJobs] = useState<JobListItem[] | null>(null);
+  const [board, setBoard] = useState<JobActionBoard | null>(null);
   const [equipDash, setEquipDash] = useState<EquipmentDashboard | null>(null);
   const [jobDash, setJobDash] = useState<JobDashboard | null>(null);
 
@@ -44,13 +44,13 @@ export default function DashboardPage() {
       const skip = Promise.resolve(null);
       const [c, j, ed, jd] = await Promise.all([
         plan.contracts ? safe(api.listContracts({})) : skip,
-        plan.jobs ? safe(api.listJobs({})) : skip,
+        plan.jobs ? safe(api.jobActionBoard()) : skip,
         plan.equipmentDashboard ? safe(api.dashboardEquipment()) : skip,
         plan.jobDashboard ? safe(api.dashboardJobs()) : skip,
       ]);
       if (!active) return;
       setContracts(c ? c.items : null);
-      setJobs(j ? j.jobs : null);
+      setBoard(j);
       setEquipDash(ed);
       setJobDash(jd);
       setLoading(false);
@@ -64,7 +64,7 @@ export default function DashboardPage() {
   if (loading) return <WomsLoadingState rows={4} />;
   return (
     <DashboardActionBoard
-      jobs={jobs}
+      board={board}
       jobDash={jobDash}
       equipDash={equipDash}
       contracts={contracts}

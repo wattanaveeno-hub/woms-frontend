@@ -2226,6 +2226,13 @@ export interface CustomerSummaryResponse {
   count: number;
   /** P4-02: ฟิลด์ที่ผู้ใช้มีสิทธิ์เห็น */
   fields?: { contractSummary: boolean; latestJob: boolean };
+  /** โหมดแบ่งหน้า (ส่ง page) — items = แถวในหน้า · total = จำนวนหลังกรอง · kindCounts/totalSites นับจากทุกแถวในขอบเขต */
+  total?: number;
+  page?: number;
+  pageSize?: number;
+  pageCount?: number;
+  kindCounts?: { COMPANY: number; PERSON: number; AGENCY: number; UNSET: number };
+  totalSites?: number;
 }
 
 /** Round 8 — ผลตรวจ/นำเข้าลูกค้า + สาขา (POST /api/customers/import) */

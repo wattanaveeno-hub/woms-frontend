@@ -46,12 +46,12 @@ export default function NotificationBell() {
 
   if (!enabled) return null;
 
-  const label = count ? `การแจ้งเตือน ${count} รายการที่ยังไม่อ่าน` : "การแจ้งเตือน";
+  const label = count ? `การแจ้งเตือน ${count > 99 ? "99+" : count} รายการที่ยังไม่อ่าน` : "การแจ้งเตือน";
   return (
     <Tooltip title={label}>
       {/* R3-N2: เปิดมุมมอง "ยังไม่อ่าน" ให้ตรงกับตัวเลขบนกระดิ่ง (รวมการถูกแท็กในแชท D-13) */}
       <IconButton component={Link} href="/notifications?view=unread" aria-label={label}>
-        <Badge color="error" badgeContent={count > 99 ? "99+" : count} invisible={count === 0}>
+        <Badge color="error" badgeContent={count > 99 ? "99+" : count || undefined} invisible={count === 0}>
           <NotificationsNoneIcon />
         </Badge>
       </IconButton>

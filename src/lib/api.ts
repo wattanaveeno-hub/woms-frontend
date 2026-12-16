@@ -720,6 +720,35 @@ export interface SalesTeamView { id: string; name: string; memberIds: string[]; 
 export interface UserGroupView { groupKey: string; name: string; memberIds: string[]; archived: boolean; createdById: string; createdAt: string; updatedAt: string }
 export interface GroupEventView { groupKey: string; action: string; before?: unknown; after?: unknown; reason: string; actorId: string; actorName: string; actorRole: string; at: string }
 
+export interface JobActionGroup {
+  count: number;
+  items: JobListItem[];
+}
+export interface JobActionBoard {
+  today: string;
+  overdue: JobActionGroup;
+  submitted: JobActionGroup;
+  reschedule: JobActionGroup;
+  salesHold: JobActionGroup;
+  toAllocate: JobActionGroup;
+  todayJobs: JobListItem[];
+  todayTotal: number;
+}
+
+/** PERF-01: จำนวนต่อแท็บของหน้ารายการใบงาน */
+export interface JobCounts {
+  all: number;
+  todo: number;
+  today: number;
+  late: number;
+  review: number;
+  allocate: number;
+  hold: number;
+  closed: number;
+  cancelled: number;
+  asOf: string;
+}
+
 export const api = {
   getOptions: () => request<Options>("/api/meta/options"),
 
@@ -735,9 +764,22 @@ export const api = {
       salesPerson?: string;
       /** ค่าตั้งต้นของ backend = opened (เปิดล่าสุดก่อน) */
       sort?: "opened" | "appointment";
+      /** PERF-01: แบ่งหน้าที่เซิร์ฟเวอร์ (ไม่ส่ง = ทั้งชุดแบบเดิม) */
+      page?: number;
+      pageSize?: number;
+      /** ขั้นงาน/แท็บพิเศษ (REVIEW · ALLOCATE · stage) — กรองที่เซิร์ฟเวอร์ */
+      stage?: string;
+      /** ช่วงวันนัด (YYYY-MM-DD) ทุกสถานะ — ต่างจาก dateScope ซึ่งนับเฉพาะงานที่ยังเปิด */
+      from?: string;
+      to?: string;
     } = {}
   ) => {
     const qs = new URLSearchParams();
+    if (params.page) qs.set("page", String(params.page));
+    if (params.from) qs.set("from", params.from);
+    if (params.to) qs.set("to", params.to);
+    if (params.pageSize) qs.set("pageSize", String(params.pageSize));
+    if (params.stage) qs.set("stage", params.stage);
     if (params.status) qs.set("status", params.status);
     if (params.createdBy) qs.set("createdBy", params.createdBy);
     if (params.salesPerson) qs.set("salesPerson", params.salesPerson);
@@ -748,7 +790,18 @@ export const api = {
     if (params.q) qs.set("q", params.q);
     const suffix = qs.toString() ? `?${qs}` : "";
     // รายการใบงานไม่มีรูป/ลายเซ็น (ดู JobListItem) — ต้องการหลักฐานให้เปิดใบงานนั้นด้วย getJob()
-    return request<{ jobs: JobListItem[]; count: number }>(`/api/jobs${suffix}`);
+    return request<{ jobs: JobListItem[]; count: number; total?: number; page?: number; pageSize?: number; pageCount?: number }>(`/api/jobs${suffix}`);
+  },
+  /** PERF-03: กล่อง "สิ่งที่ต้องทำ" ของหน้าหลัก — จำนวน + 3 ใบแรกต่อหมวด · งานวันนี้ */
+  jobActionBoard: () => request<JobActionBoard>("/api/jobs/action-board"),
+  /** PERF-01: จำนวนต่อแท็บของหน้ารายการใบงาน (นับที่เซิร์ฟเวอร์) */
+  jobCounts: (params: { team?: string; createdBy?: string; salesPerson?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.team) qs.set("team", params.team);
+    if (params.createdBy) qs.set("createdBy", params.createdBy);
+    if (params.salesPerson) qs.set("salesPerson", params.salesPerson);
+    const s = qs.toString();
+    return request<JobCounts>(`/api/jobs/counts${s ? `?${s}` : ""}`);
   },
 
   getJob: (id: string) => request<Job>(`/api/jobs/${encodeURIComponent(id)}`),
@@ -1338,9 +1391,17 @@ export const api = {
       customerId?: string;
       siteId?: string;
       q?: string;
+      /** PERF-01: แบ่งหน้าที่เซิร์ฟเวอร์ */
+      page?: number;
+      pageSize?: number;
+      /** map = เฉพาะฟิลด์ที่หน้าแผนที่ใช้ */
+      view?: "map";
     } = {}
   ) => {
     const qs = new URLSearchParams();
+    if (params.view) qs.set("view", params.view);
+    if (params.page) qs.set("page", String(params.page));
+    if (params.pageSize) qs.set("pageSize", String(params.pageSize));
     if (params.customerId) qs.set("customerId", params.customerId);
     if (params.siteId) qs.set("siteId", params.siteId);
     if (params.status) qs.set("status", params.status);
@@ -1357,7 +1418,7 @@ export const api = {
     if (params.pmStatus) qs.set("pmStatus", params.pmStatus);
     if (params.q) qs.set("q", params.q);
     const suffix = qs.toString() ? `?${qs}` : "";
-    return request<{ items: Equipment[]; count: number }>(`/api/equipment${suffix}`);
+    return request<{ items: Equipment[]; count: number; total?: number; page?: number; pageSize?: number; pageCount?: number }>(`/api/equipment${suffix}`);
   },
 
   equipmentSummary: () => request<EquipmentSummary>("/api/equipment/summary"),
@@ -1714,12 +1775,15 @@ export const api = {
   deleteContract: (id: string) =>
     request<void>(`/api/contracts/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
-  listPartners: (params: { type?: PartnerType; q?: string } = {}) => {
+  listPartners: (params: { type?: PartnerType; q?: string; page?: number; pageSize?: number; exactType?: boolean } = {}) => {
     const qs = new URLSearchParams();
+    if (params.exactType) qs.set("exactType", "1");
+    if (params.page) qs.set("page", String(params.page));
+    if (params.pageSize) qs.set("pageSize", String(params.pageSize));
     if (params.type) qs.set("type", params.type);
     if (params.q) qs.set("q", params.q);
     const suffix = qs.toString() ? `?${qs}` : "";
-    return request<{ items: Partner[]; count: number }>(`/api/partners${suffix}`);
+    return request<{ items: Partner[]; count: number; total?: number; page?: number; pageSize?: number; pageCount?: number }>(`/api/partners${suffix}`);
   },
 
   getPartner: (id: string) => request<Partner>(`/api/partners/${encodeURIComponent(id)}`),
@@ -1809,10 +1873,27 @@ export const api = {
     ),
 
   // ค้นหารวม: ชื่อลูกค้า / ชื่อร้าน / เบอร์โทร / SN
-  customerSummary: (relation = "") =>
-    request<CustomerSummaryResponse>(
-      `/api/customers/summary${relation ? `?relation=${encodeURIComponent(relation)}` : ""}`
-    ),
+  customerSummary: (
+    relation = "",
+    paged?: { page: number; pageSize: number; group?: string; kind?: string; q?: string; sort?: string; dir?: "asc" | "desc" }
+  ) => {
+    const qs = new URLSearchParams();
+    if (relation) qs.set("relation", relation);
+    // แบ่งหน้าที่เซิร์ฟเวอร์ (หลัง Final Blocker): กลุ่ม/ประเภท/คำค้นกรองที่เซิร์ฟเวอร์
+    if (paged) {
+      qs.set("page", String(paged.page));
+      qs.set("pageSize", String(paged.pageSize));
+      if (paged.group) qs.set("group", paged.group);
+      if (paged.kind) qs.set("kind", paged.kind);
+      if (paged.q?.trim()) qs.set("q", paged.q.trim());
+      if (paged.sort) {
+        qs.set("sort", paged.sort);
+        qs.set("dir", paged.dir ?? "asc");
+      }
+    }
+    const s = qs.toString();
+    return request<CustomerSummaryResponse>(`/api/customers/summary${s ? `?${s}` : ""}`);
+  },
 
   // Round 8 — Import/Export ลูกค้า + สาขา (AT-17 · รูปแบบคอลัมน์ Q-13)
   importCustomers: (fileBase64: string, dryRun: boolean, fileName = "") =>
@@ -1876,14 +1957,22 @@ export const api = {
 
   equipmentInventory: () => request<{ rows: InventoryRow[]; count: number; warehouses?: WarehouseStockRow[] }>("/api/equipment/inventory"),
 
-  listQuotations: (params: { status?: QuotationStatus; partnerId?: string; q?: string } = {}) => {
+  listQuotations: (params: { status?: QuotationStatus; partnerId?: string; q?: string; page?: number; pageSize?: number; stage?: string } = {}) => {
     const qs = new URLSearchParams();
+    if (params.stage) qs.set("stage", params.stage);
+    if (params.page) qs.set("page", String(params.page));
+    if (params.pageSize) qs.set("pageSize", String(params.pageSize));
     if (params.status) qs.set("status", params.status);
     if (params.partnerId) qs.set("partnerId", params.partnerId);
     if (params.q) qs.set("q", params.q);
     const suffix = qs.toString() ? `?${qs}` : "";
-    return request<{ items: Quotation[]; count: number }>(`/api/quotations${suffix}`);
+    return request<{ items: Quotation[]; count: number; total?: number; page?: number; pageSize?: number; pageCount?: number }>(`/api/quotations${suffix}`);
   },
+  /** PERF-03: จำนวนใบเสนอราคาตามสถานะ (เซลล์ = เฉพาะของตน) */
+  /** PERF-01: จำนวน/ยอดรวมต่อขั้นของหน้าใบเสนอราคา */
+  quotationStages: (q?: string) =>
+    request<Record<"draft" | "sent" | "accepted" | "opened" | "lost" | "cancelled", { count: number; total: number }>>(`/api/quotations/stages${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  quotationCounts: () => request<{ byStatus: Record<string, number>; total: number }>("/api/quotations/counts"),
 
   getQuotation: (id: string) => request<Quotation>(`/api/quotations/${encodeURIComponent(id)}`),
   /** MOM-30 — แนบรูป/หลักฐานภายหลัง (ไม่เปลี่ยนสถานะ/ยอด) */

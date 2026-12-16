@@ -250,9 +250,9 @@ export const financeApi = {
   exceptions: (status = "") => request<{ enabled: boolean; items: FinPackageException[] }>(`/api/finance/exceptions${qs({ status: status || undefined })}`),
   updateException: (id: string, body: { status?: FinExceptionStatus; ownerId?: string; note?: string; expectedUpdatedAt: string }) =>
     request<{ exception: FinPackageException }>(`/api/finance/exceptions/${enc(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
-  list: (f: { q?: string; status?: string; paymentStatus?: string; pending?: boolean; exceptions?: boolean } = {}) =>
+  list: (f: { q?: string; status?: string; paymentStatus?: string; pending?: boolean; exceptions?: boolean; ids?: string[] } = {}) =>
     request<{ items: FinanceRow[]; count: number }>(
-      `/api/finance/quotations${qs({ q: f.q, status: f.status, paymentStatus: f.paymentStatus, pending: f.pending ? "1" : undefined, exceptions: f.exceptions ? "1" : undefined })}`
+      `/api/finance/quotations${qs({ q: f.q, status: f.status, paymentStatus: f.paymentStatus, pending: f.pending ? "1" : undefined, exceptions: f.exceptions ? "1" : undefined, ids: f.ids?.length ? f.ids.join(",") : undefined })}`
     ),
   detail: (id: string) => request<FinanceDetail>(`/api/finance/quotations/${enc(id)}`),
   history: (id: string) => request<{ items: FinAuditRow[] }>(`/api/finance/quotations/${enc(id)}/history`),

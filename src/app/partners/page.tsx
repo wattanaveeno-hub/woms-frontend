@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useServerPage } from "@/lib/useServerPage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
@@ -46,6 +47,11 @@ export default function PartnersPage() {
   const setQ = (v: string) => setF({ q: v });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // PERF-01: แบ่งหน้าที่เซิร์ฟเวอร์
+  // review L-6: เปลี่ยนตัวกรองแล้วกลับหน้า 1 ใน render เดียวกัน (ยิง API ครั้งเดียว)
+  const [page, setPage] = useServerPage(JSON.stringify([type, q, supplierView]));
+  const [pageSize, setPageSize] = useState(25);
+  const [total, setTotal] = useState(0);
 
   // กันคำตอบที่มาช้าทับผลลัพธ์ใหม่กว่า (พิมพ์ค้นหาต่อเนื่อง)
   const seqRef = useRef(0);
@@ -54,17 +60,19 @@ export default function PartnersPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.listPartners({ type: type || undefined, q: q || undefined });
+      // ผู้จัดจำหน่าย: แสดงเฉพาะประเภทผู้จัดจำหน่ายจริง (ไม่รวม "ลูกค้า/ผู้จัดจำหน่าย") — กรองที่เซิร์ฟเวอร์
+      const res = await api.listPartners({ type: type || undefined, q: q || undefined, exactType: supplierView, page, pageSize });
       if (seq !== seqRef.current) return;
-      // ผู้จัดจำหน่าย: แสดงเฉพาะประเภทผู้จัดจำหน่ายจริง (ไม่รวม "ลูกค้า/ผู้จัดจำหน่าย")
-      setItems(supplierView ? res.items.filter((p) => p.type === "SUPPLIER") : res.items);
+      setItems(res.items);
+      setTotal(res.total ?? res.items.length);
     } catch (e) {
       if (seq !== seqRef.current) return;
       setError(e instanceof ApiError ? e.message : "โหลดข้อมูลไม่สำเร็จ");
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
-  }, [type, q, supplierView]);
+  }, [type, q, supplierView, page, pageSize]);
+
 
   useEffect(() => {
     load();
@@ -84,7 +92,7 @@ export default function PartnersPage() {
       <WomsPageHeader
         back={supplierView ? { href: "/master", label: "ข้อมูลพื้นฐาน" } : undefined}
         title={supplierView ? "ผู้จัดจำหน่าย" : "คู่ค้า"}
-        subtitle={loading ? "กำลังโหลด…" : `${items.length} ราย`}
+        subtitle={loading ? "กำลังโหลด…" : `พบ ${total} ราย`}
         actions={
           <>
           <BulkImport<PartnerFormValues>
@@ -150,7 +158,7 @@ export default function PartnersPage() {
         loading={loading}
         error={error}
         onRetry={load}
-        pageSize={10}
+        server={{ page, pageSize, total, onPage: setPage, onPageSize: (n) => { setPageSize(n); setPage(1); } }}
         onRowClick={(p) => router.push(`/partners/${p.id}?from=${fromKey}`)}
         emptyTitle={supplierView ? "ยังไม่มีผู้จัดจำหน่าย" : "ยังไม่มีคู่ค้าที่ตรงเงื่อนไข"}
         emptyAction={

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { useServerPage } from "@/lib/useServerPage";
 import { bangkokDateTime } from "@/lib/date";
 import Link from "next/link";
 import { apptRelative } from "@/lib/apptRelative";
@@ -20,7 +21,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import AddIcon from "@mui/icons-material/Add";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
-import { api, ApiError } from "@/lib/api";
+import { api, type JobCounts, ApiError } from "@/lib/api";
 import { JOB_STAGE_LABEL, type JobDateScope, type JobListItem, type JobStage, type JobStatus, type Options } from "@/lib/types";
 import { bangkokToday } from "@/lib/date";
 import { jobTypeLabel, subTypeLabel, fmtDateTime } from "@/lib/options";
@@ -40,7 +41,7 @@ import { useAuth } from "@/lib/AuthContext";
 
 /**
  * Redesign: แท็บตามสิ่งที่ผู้ใช้ต้องทำ แทน dropdown สถานะ — แต่ละแท็บคือชุดตัวกรองเดิม (status / dateScope / stage)
- * นับจำนวนจากรายการทั้งหมดชุดเดียว (backend คืนทั้งชุดอยู่แล้ว) ให้เห็นทันทีว่าค้างตรงไหน
+ * จำนวนต่อแท็บนับที่เซิร์ฟเวอร์ (GET /api/jobs/counts) ให้เห็นทันทีว่าค้างตรงไหน
  */
 type TabKey = "todo" | "today" | "late" | "review" | "allocate" | "hold" | "closed" | "cancelled" | "all";
 const TABS: { key: TabKey; label: string; set: { status: string; dateScope: string; stage: string } }[] = [
@@ -66,21 +67,6 @@ function tabOf(f: { status: string; dateScope: string; stage: string }): TabKey 
 function needsReview(j: JobListItem): boolean {
   return (j.status === "OPEN" && (j as any).stage === "SUBMITTED") || (j.status === "CLOSED" && (j as any).closeReview?.status === "PENDING");
 }
-function countFor(key: TabKey, jobs: JobListItem[], today: string): number {
-  const open = (j: JobListItem) => j.status === "OPEN";
-  switch (key) {
-    case "todo": return jobs.filter(open).length;
-    case "today": return jobs.filter((j) => open(j) && j.jobDate === today).length;
-    case "late": return jobs.filter((j) => open(j) && !!j.jobDate && j.jobDate < today).length;
-    case "review": return jobs.filter(needsReview).length;
-    case "allocate": return jobs.filter((j) => open(j) && ((j as any).machinesToAllocate ?? 0) > 0).length;
-    case "hold": return jobs.filter((j) => j.status === "HOLD").length;
-    case "closed": return jobs.filter((j) => j.status === "CLOSED").length;
-    case "cancelled": return jobs.filter((j) => j.status === "CANCELLED").length;
-    default: return jobs.length;
-  }
-}
-
 function typeText(j: JobListItem) {
   return `${jobTypeLabel[j.jobType]}${
     j.jobSubType ? ` · ${subTypeLabel[j.jobSubType as "PICKUP_REPAIR" | "RETURN"]}` : ""
@@ -114,8 +100,11 @@ export default function JobsPage() {
   const stage = f.stage as JobStage | "";
   const tab = tabOf(f);
   const today = bangkokToday();
-  // จำนวนต่อแท็บ — รายการทั้งหมดชุดเดียว (ขอบเขตการมองเห็นตาม backend)
-  const [allJobs, setAllJobs] = useState<JobListItem[] | null>(null);
+  // จำนวนต่อแท็บ — PERF-01: นับที่เซิร์ฟเวอร์ (ไม่โหลดใบงานทั้งหมดมานับ)
+  const [counts, setCounts] = useState<JobCounts | null>(null);
+  // PERF-01: แบ่งหน้าที่เซิร์ฟเวอร์ (25/50/100 ต่อหน้า) — เปลี่ยนตัวกรองแล้วกลับหน้า 1
+  const [pageSize, setPageSize] = useState(25);
+  const [total, setTotal] = useState(0);
   const status = f.status as JobStatus | "";
   const dateScope = f.dateScope as JobDateScope | "";
   const team = f.team;
@@ -125,6 +114,8 @@ export default function JobsPage() {
   const owner = f.owner; // "" = ทุกคน · "me" = งานที่ฉันเปิด
   const sales = f.sales;
   const [qDebounced, setQDebounced] = useState("");
+  // review L-6: เปลี่ยนตัวกรองแล้วกลับหน้า 1 ใน render เดียวกัน (ยิง API ครั้งเดียว)
+  const [page, setPage] = useServerPage(JSON.stringify([status, team, dateScope, qDebounced, owner, sales, sort, stage]));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const loadSeqRef = useRef(0);
@@ -141,6 +132,7 @@ export default function JobsPage() {
     setLoading(true);
     setError(null);
     try {
+      // ตัวกรอง/ค้นหา/เรียง/ขั้นงาน ทำที่เซิร์ฟเวอร์ทั้งหมด — ค้นหาได้ทุกใบ ไม่ใช่เฉพาะหน้าที่เห็น
       const res = await api.listJobs({
         status: status && (status as string) !== "ALL" ? status : undefined,
         team: team || undefined,
@@ -149,22 +141,27 @@ export default function JobsPage() {
         createdBy: owner || undefined,
         salesPerson: sales || undefined,
         sort,
+        stage: stage || undefined,
+        page,
+        pageSize,
       });
       if (seq !== loadSeqRef.current) return;
-      setJobs((stage as string) === "REVIEW" ? res.jobs.filter(needsReview) : (stage as string) === "ALLOCATE" ? res.jobs.filter((j) => ((j as any).machinesToAllocate ?? 0) > 0) : stage ? res.jobs.filter((j) => (j as any).stage === stage) : res.jobs);
+      setJobs(res.jobs);
+      setTotal(res.total ?? res.jobs.length);
     } catch (e) {
       if (seq !== loadSeqRef.current) return;
       setError(e instanceof ApiError ? e.message : "โหลดข้อมูลไม่สำเร็จ");
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [status, team, dateScope, qDebounced, owner, sales, sort, stage]);
+  }, [status, team, dateScope, qDebounced, owner, sales, sort, stage, page, pageSize]);
+
 
   useEffect(() => {
     api
-      .listJobs({ team: team || undefined, createdBy: owner || undefined, salesPerson: sales || undefined })
-      .then((r) => setAllJobs(r.jobs))
-      .catch(() => setAllJobs(null));
+      .jobCounts({ team: team || undefined, createdBy: owner || undefined, salesPerson: sales || undefined })
+      .then(setCounts)
+      .catch(() => setCounts(null));
   }, [team, owner, sales]);
 
   useEffect(() => {
@@ -325,7 +322,7 @@ export default function JobsPage() {
         subtitle={
           loading
             ? "กำลังโหลด…"
-            : `${allJobs ? `${countFor("todo", allJobs, today)} งานที่ต้องทำ · เลยนัด ${countFor("late", allJobs, today)} · ` : ""}แสดง ${jobs.length} งาน · ${sort === "appointment" ? "เรียงตามวันนัด" : "เรียงตามเวลาเปิดงาน ใหม่สุดก่อน"}`
+            : `${counts ? `${counts.todo} งานที่ต้องทำ · เลยนัด ${counts.late} · ` : ""}พบ ${total} งาน · ${sort === "appointment" ? "เรียงตามวันนัด" : "เรียงตามเวลาเปิดงาน ใหม่สุดก่อน"}`
         }
         actions={
           canCreate ? (
@@ -350,7 +347,7 @@ export default function JobsPage() {
         sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}
       >
         {TABS.map((t) => {
-          const n = allJobs ? countFor(t.key, allJobs, today) : null;
+          const n = counts ? counts[t.key] : null;
           return (
             <Tab
               key={t.key}
@@ -454,7 +451,7 @@ export default function JobsPage() {
         loading={loading}
         error={error}
         onRetry={load}
-        pageSize={10}
+        server={{ page, pageSize, total, onPage: setPage, onPageSize: (n) => { setPageSize(n); setPage(1); } }}
         onRowClick={(j) => router.push(`/jobs/${j.jobId}`)}
         rowBg={(j) => (j.status === "OPEN" && !!j.jobDate && j.jobDate < today ? "#fdf1f0" : undefined)}
         emptyTitle="ยังไม่มีงานที่ตรงเงื่อนไข"

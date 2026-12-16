@@ -74,8 +74,25 @@ export interface WomsDataTableProps<T> {
   hidePager?: boolean;
   /** แบ่งกลุ่มแถว (เสริม) */
   groupBy?: WomsGroupBy<T>;
+  /**
+   * PERF-01: แบ่งหน้าที่เซิร์ฟเวอร์ — rows คือแถวของหน้าปัจจุบันเท่านั้น
+   * ตารางไม่เรียง/ตัดหน้าเอง · ตัวแบ่งหน้าแสดงจำนวนทั้งหมดจากเซิร์ฟเวอร์ (page เริ่มที่ 1)
+   */
+  server?: WomsServerPaging;
   /** สีพื้นแถวเพิ่มเติม (เสริม) — เช่น แถวงานเลยนัด (ENTECH design) · ไม่มี = เหมือนเดิม */
   rowBg?: (row: T) => string | undefined;
+}
+
+export interface WomsServerPaging {
+  page: number;
+  pageSize: number;
+  total: number;
+  onPage: (page: number) => void;
+  onPageSize: (size: number) => void;
+  /** review M-2 (15 ธ.ค.): เรียงตามหัวคอลัมน์ที่เซิร์ฟเวอร์ — เฉพาะคอลัมน์ใน sortKeys */
+  sort?: { key: string; dir: "asc" | "desc" } | null;
+  onSort?: (key: string) => void;
+  sortKeys?: string[];
 }
 
 export interface WomsSelection<T> {
@@ -109,6 +126,7 @@ export function WomsDataTable<T>({
   toolbar,
   groupBy,
   rowBg,
+  server,
 }: WomsDataTableProps<T>) {
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down("md"));
@@ -122,8 +140,18 @@ export function WomsDataTable<T>({
     setPage(0);
   }, [rows]);
 
+  // review L-6: แบ่งหน้าที่เซิร์ฟเวอร์ — ถ้าข้อมูลลดลงจนหน้าปัจจุบันเกินหน้าสุดท้าย (เช่น มีคนลบรายการ)
+  //   ย้ายไปหน้าสุดท้ายที่มีข้อมูลเอง แทนที่จะโชว์ตารางว่าง
+  const srvPage = server?.page ?? 1;
+  const srvLast = server ? Math.max(1, Math.ceil(server.total / server.pageSize)) : 1;
+  const srvOnPage = server?.onPage;
+  const srvLoaded = !!server && !loading;
+  useEffect(() => {
+    if (srvLoaded && srvOnPage && srvPage > srvLast) srvOnPage(srvLast);
+  }, [srvLoaded, srvOnPage, srvPage, srvLast]);
+
   const sorted = useMemo(() => {
-    if (!sort) return rows;
+    if (!sort || server) return rows;
     const col = columns.find((c) => c.key === sort.key);
     if (!col?.sortValue) return rows;
     const get = col.sortValue;
@@ -133,7 +161,7 @@ export function WomsDataTable<T>({
       return typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "th");
     });
     return sort.dir === "asc" ? out : out.reverse();
-  }, [rows, columns, sort]);
+  }, [rows, columns, sort, server]);
 
   // groupBy: เรียงแถวตามกลุ่ม (ภายในกลุ่มคงลำดับที่เรียงแล้ว) · จำนวนต่อกลุ่มนับจากทุกแถว
   const grouped = useMemo(() => (groupBy ? flattenGroups(groupRows(sorted, groupBy.key, groupBy.order)) : null), [sorted, groupBy]);
@@ -142,7 +170,7 @@ export function WomsDataTable<T>({
   // รายการเปลี่ยน (ตัวกรองใหม่) แล้วหน้าเดิมเกินจำนวน → กลับหน้าแรก
   const maxPage = Math.max(0, Math.ceil(ordered.length / perPage) - 1);
   const current = Math.min(page, maxPage);
-  const pageRows = ordered.slice(current * perPage, current * perPage + perPage);
+  const pageRows = server ? ordered : ordered.slice(current * perPage, current * perPage + perPage);
   const groupHead = (k: string) =>
     groupBy ? (
       <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
@@ -183,7 +211,7 @@ export function WomsDataTable<T>({
         <WomsErrorState message={error} onRetry={onRetry} />
       </>
     );
-  if (rows.length === 0)
+  if (rows.length === 0 && !(server && server.total > 0))
     return (
       <>
         {bar}
@@ -195,7 +223,24 @@ export function WomsDataTable<T>({
   const pageAll = !!selection && selectable.length > 0 && selectable.every((r) => selection.isSelected(r));
   const pageSome = !!selection && !pageAll && selectable.some((r) => selection.isSelected(r));
 
-  const pager = hidePager ? null : (
+  const serverPages = server ? Math.max(1, Math.ceil(server.total / server.pageSize)) : 1;
+  const pager = hidePager ? null : server ? (
+    <TablePagination
+      component="div"
+      count={server.total}
+      page={Math.min(server.page, serverPages) - 1}
+      onPageChange={(_, p) => server.onPage(p + 1)}
+      rowsPerPage={server.pageSize}
+      onRowsPerPageChange={(e) => server.onPageSize(Number(e.target.value))}
+      rowsPerPageOptions={[25, 50, 100]}
+      showFirstButton
+      showLastButton
+      labelRowsPerPage={mobile ? "ต่อหน้า" : "แถวต่อหน้า"}
+      labelDisplayedRows={({ from, to, count }) => `${from}–${to} จาก ${count} · หน้า ${Math.min(server.page, serverPages)}/${serverPages}`}
+      getItemAriaLabel={(type) => ({ first: "หน้าแรก", last: "หน้าสุดท้าย", next: "หน้าถัดไป", previous: "หน้าก่อนหน้า" })[type]}
+      sx={{ "& .MuiTablePagination-actions button": { width: 44, height: 44 }, "& .MuiTablePagination-displayedRows": { fontSize: 15 } }}
+    />
+  ) : (
     <TablePagination
       component="div"
       count={ordered.length}
@@ -271,7 +316,15 @@ export function WomsDataTable<T>({
               ) : null}
               {visible.map((c) => (
                 <TableCell key={c.key} align={c.align} sx={{ width: c.width, whiteSpace: "nowrap" }}>
-                  {c.sortValue ? (
+                  {server?.onSort && server.sortKeys?.includes(c.key) ? (
+                    <TableSortLabel
+                      active={server.sort?.key === c.key}
+                      direction={server.sort?.key === c.key ? server.sort.dir : "asc"}
+                      onClick={() => server.onSort!(c.key)}
+                    >
+                      {c.label}
+                    </TableSortLabel>
+                  ) : c.sortValue && !server ? (
                     <TableSortLabel
                       active={sort?.key === c.key}
                       direction={sort?.key === c.key ? sort.dir : "asc"}

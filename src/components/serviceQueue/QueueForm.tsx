@@ -850,7 +850,8 @@ export default function QueueForm({
                     ))}
                   </TextField>
                 ) : (
-                  <TextField id="queue-ownerSale" value={user?.name ?? ""} disabled helperText="กำหนดจากผู้เปิดคิว" />
+                  // Final Acceptance 8 ธ.ค. 69 (a11y): ช่องที่ disabled ทำให้ข้อความช่วยจาง contrast ไม่ผ่าน — ใช้อ่านอย่างเดียวแทน (แก้ไม่ได้เหมือนเดิม)
+                  <TextField id="queue-ownerSale" value={user?.name ?? ""} InputProps={{ readOnly: true }} helperText="กำหนดจากผู้เปิดคิว (แก้ไม่ได้)" />
                 )}
               </Box>
             </Box>

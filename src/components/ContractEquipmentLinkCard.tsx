@@ -48,9 +48,11 @@ export default function ContractEquipmentLinkCard({
     if (!open) return;
     let cancelled = false;
     // ตัวเลือก: เครื่องว่างในคลัง + เครื่องเช่าที่ยังไม่ผูกสัญญา (พิมพ์ SN อื่นเองได้ — backend ตรวจซ้ำเสมอ)
-    Promise.all([
-      api.listEquipment({ status: "IN_STOCK" }).catch(() => ({ items: [] as any[] })),
-      api.listEquipment({ contractState: "MISSING" }).catch(() => ({ items: [] as any[] })),
+    // PERF-01: ค้นที่เซิร์ฟเวอร์ตาม SN ที่พิมพ์ (หน่วง 300 ms) ได้ 25 รายการแรกต่อกลุ่ม — ไม่โหลดทั้งคลัง
+    const q = serial.trim() || undefined;
+    const t = setTimeout(() => Promise.all([
+      api.listEquipment({ status: "IN_STOCK", q, page: 1, pageSize: 25 }).catch(() => ({ items: [] as any[] })),
+      api.listEquipment({ contractState: "MISSING", q, page: 1, pageSize: 25 }).catch(() => ({ items: [] as any[] })),
     ]).then(([a, b]) => {
       if (cancelled) return;
       const seen = new Set<string>();
@@ -66,11 +68,12 @@ export default function ContractEquipmentLinkCard({
         }
       }
       setOptions(list);
-    });
+    }), 300);
     return () => {
       cancelled = true;
+      clearTimeout(t);
     };
-  }, [open]);
+  }, [open, serial]);
 
   const submit = async () => {
     const sn = serial.trim();

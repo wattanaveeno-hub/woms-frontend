@@ -97,7 +97,8 @@ export const theme = createTheme({
       },
     },
     MuiFormLabel: { styleOverrides: { root: { color: t.slate } } },
-    MuiFormHelperText: { styleOverrides: { root: { marginLeft: 0, fontSize: 12, lineHeight: "16px" } } },
+    // Final Acceptance 8 ธ.ค. 69: คำอธิบายใต้ช่องที่ถูกปิด (เช่น "เลือกลูกค้าก่อน") เดิมสีจาง contrast < 4.5:1 — คำแนะนำยังต้องอ่านออก
+    MuiFormHelperText: { styleOverrides: { root: { marginLeft: 0, fontSize: 12, lineHeight: "16px", "&.Mui-disabled": { color: "#51626f" } } } },
     MuiPaper: {
       defaultProps: { elevation: 0 },
       styleOverrides: {

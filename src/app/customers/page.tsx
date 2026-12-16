@@ -7,7 +7,8 @@
 //   "ระบบจะต้องสามารถค้นหาข้อมูลลูกค้าจากชื่อลูกค้า ชื่อร้าน เบอร์โทรศัพท์
 //    หรือ Serial Number (SN) ได้"
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useServerPage } from "@/lib/useServerPage";
 import Link from "next/link";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -60,6 +61,8 @@ const KIND_LABEL: Record<string, string> = { COMPANY: "บริษัท", PERS
 const JOB_STATUS_SHORT: Record<string, string> = { CLOSED: "ปิดแล้ว", HOLD: "พักงาน", CANCELLED: "ยกเลิก" };
 
 // CUS-01 — ตัวกรองสถานะ: "ลูกค้าเช่า" = เช่าอย่างเดียว + ทั้งสอง · "ลูกค้าซื้อ" = ซื้ออย่างเดียว + ทั้งสอง
+/** คอลัมน์ที่เรียงที่เซิร์ฟเวอร์ได้ (ตรงกับ CUSTOMER_SORTS ของ backend) */
+const CUSTOMER_SORT_KEYS = ["name", "contact", "sites", "eq", "contracts", "job", "sales"];
 type RelationFilter = "" | "RENTAL_ANY" | "SALE_ANY" | CustomerRelation;
 const RELATION_FILTERS: Array<{ value: Exclude<RelationFilter, "">; label: string }> = [
   { value: "RENTAL_ANY", label: "ลูกค้าเช่า (รวมทั้งสอง)" },
@@ -69,13 +72,6 @@ const RELATION_FILTERS: Array<{ value: Exclude<RelationFilter, "">; label: strin
   { value: "BOTH", label: "เช่าและซื้อ" },
   { value: "NONE", label: "ยังไม่มีเครื่อง/สัญญา" },
 ];
-function matchRelation(f: RelationFilter, r: CustomerRelation): boolean {
-  if (!f) return true;
-  if (f === "RENTAL_ANY") return r === "RENTAL" || r === "BOTH";
-  if (f === "SALE_ANY") return r === "SALE" || r === "BOTH";
-  return r === f;
-}
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Box sx={{ mb: 3 }}>
@@ -113,30 +109,44 @@ export default function CustomersPage() {
   const canEditPartner = has("partners:edit");
   const toast = useToast();
 
+  // หลัง Final Blocker: ตารางลูกค้าแบ่งหน้าที่เซิร์ฟเวอร์ (เดิมโหลดลูกค้าทุกรายพร้อมข้อมูลเพิ่ม ~3 MB ต่อ 6,000 ราย)
+  //   กลุ่ม/ประเภท/คำค้นกรองที่เซิร์ฟเวอร์ด้วยกติกาเดิม · คำค้นหน่วง 300 ms
+  const [tableQDeb, setTableQDeb] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setTableQDeb(tableQ), 300);
+    return () => clearTimeout(t);
+  }, [tableQ]);
+  const [pageSize, setPageSize] = useState(25);
+  // review M-2 (15 ธ.ค.): กดหัวคอลัมน์เพื่อเรียง — เรียงทั้งชุดที่เซิร์ฟเวอร์ (กดซ้ำสลับ น้อย→มาก / มาก→น้อย)
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const onSort = useCallback(
+    (key: string) => setSort((s) => (s?.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" })),
+    []
+  );
+  const [page, setPage] = useServerPage(JSON.stringify([relation, kind, tableQDeb, pageSize, sort]));
+  const loadSeq = useRef(0);
+  // review L-3 (15 ธ.ค.): รอให้อ่าน ?q= จาก URL ก่อน (ไม่ยิงตารางทั้งชุดที่ไม่กรองแล้วทิ้ง)
+  const [ready, setReady] = useState(false);
   const loadSummary = useCallback(() => {
+    if (!ready) return;
+    const seq = ++loadSeq.current;
     setSummaryLoading(true);
     setSummaryError(null);
     api
-      .customerSummary()
-      .then(setSummary)
-      .catch((e) => setSummaryError(e instanceof ApiError ? e.message : "โหลดสรุปลูกค้าไม่สำเร็จ"))
-      .finally(() => setSummaryLoading(false));
-  }, []);
+      .customerSummary("", { page, pageSize, group: relation, kind, q: tableQDeb, sort: sort?.key, dir: sort?.dir })
+      .then((r) => {
+        if (seq === loadSeq.current) setSummary(r);
+      })
+      .catch((e) => {
+        if (seq === loadSeq.current) setSummaryError(e instanceof ApiError ? e.message : "โหลดสรุปลูกค้าไม่สำเร็จ");
+      })
+      .finally(() => {
+        if (seq === loadSeq.current) setSummaryLoading(false);
+      });
+  }, [ready, page, pageSize, relation, kind, tableQDeb, sort]);
   useEffect(loadSummary, [loadSummary]);
 
-  const rows = useMemo(() => {
-    if (!summary) return [];
-    const needle = tableQ.trim().toLowerCase();
-    return summary.items.filter(
-      (r) =>
-        matchRelation(relation, r.relation) &&
-        (!kind || (kind === "UNSET" ? !r.customerKind : r.customerKind === kind)) &&
-        (!needle ||
-          r.name.toLowerCase().includes(needle) ||
-          (r.customerCode ?? "").toLowerCase().includes(needle) ||
-          (r.phone ?? "").replace(/\D/g, "").includes(needle.replace(/\D/g, "") || "\u0000"))
-    );
-  }, [summary, relation, kind, tableQ]);
+  const rows = summary?.items ?? [];
 
   const runSearch = async (raw: string) => {
     const term = raw.trim();
@@ -159,9 +169,11 @@ export default function CustomersPage() {
   // FB-14: มาจากหน้าค้นหาทั้งระบบ (/customers?q=...) → ใส่คำค้นและค้นสาขา/SN ให้ทันที
   useEffect(() => {
     const initial = (new URLSearchParams(window.location.search).get("q") ?? "").trim();
+    setReady(true);
     if (!initial) return;
     setQ(initial);
     setTableQ(initial);
+    setTableQDeb(initial);
     void runSearch(initial);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -371,7 +383,7 @@ export default function CustomersPage() {
       ]
     : [];
 
-  const totalSites = summary ? summary.items.reduce((n, r) => n + (r.siteCount || 0), 0) : 0;
+  const totalSites = summary?.totalSites ?? 0;
   const views: Array<{ value: RelationFilter | "ALL"; label: string; count?: number }> = stats.map(([key, label, n]) => ({
     value: (key || "ALL") as RelationFilter | "ALL",
     label: key ? label.replace(/^ลูกค้า/, "") : "ทั้งหมด",
@@ -456,10 +468,10 @@ export default function CustomersPage() {
           ariaLabel="ประเภทลูกค้า"
           options={[
             { value: "ALL", label: "ทุกประเภท" },
-            { value: "COMPANY", label: "บริษัท", count: summary?.items.filter((r) => r.customerKind === "COMPANY").length },
-            { value: "PERSON", label: "บุคคล", count: summary?.items.filter((r) => r.customerKind === "PERSON").length },
-            { value: "AGENCY", label: "หน่วยงาน", count: summary?.items.filter((r) => r.customerKind === "AGENCY").length },
-            { value: "UNSET", label: "ยังไม่ระบุ", count: summary?.items.filter((r) => !r.customerKind).length },
+            { value: "COMPANY", label: "บริษัท", count: summary?.kindCounts?.COMPANY },
+            { value: "PERSON", label: "บุคคล", count: summary?.kindCounts?.PERSON },
+            { value: "AGENCY", label: "หน่วยงาน", count: summary?.kindCounts?.AGENCY },
+            { value: "UNSET", label: "ยังไม่ระบุ", count: summary?.kindCounts?.UNSET },
           ]}
           value={kind || "ALL"}
           onChange={(v) => setKind(v === "ALL" ? "" : v)}
@@ -556,7 +568,7 @@ export default function CustomersPage() {
             columns={summaryCols}
             rowKey={(r) => r.id}
             loading={summaryLoading}
-            pageSize={25}
+            server={{ page, pageSize, total: summary?.total ?? 0, onPage: setPage, onPageSize: setPageSize, sort, onSort, sortKeys: CUSTOMER_SORT_KEYS }}
             emptyTitle="ไม่มีลูกค้าในกลุ่มนี้"
             renderCard={(r) => (
               <LinkCard href={`/partners/${r.id}?from=customers`}>

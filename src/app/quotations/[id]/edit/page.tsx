@@ -38,7 +38,7 @@ function EditQuotationInner() {
   }, [id]);
   useEffect(() => {
     load();
-    api.listPartners().then((r) => setPartners(r.items)).catch(() => setPartners([]));
+    // PERF-01: ไม่โหลดลูกค้าทั้งระบบ — ฟอร์มเลือกลูกค้าผ่านช่องค้นหา (CustomerSitePicker ค้นที่เซิร์ฟเวอร์)
   }, [load]);
 
   if (err && !x) return <WomsErrorState message={err} onRetry={load} />;

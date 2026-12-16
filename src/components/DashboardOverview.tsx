@@ -96,8 +96,9 @@ export default function DashboardOverview() {
 
   const [summary, setSummary] = useState<EquipmentSummary | null>(null);
   const [contracts, setContracts] = useState<Contract[] | null>(null);
-  const [jobs, setJobs] = useState<JobListItem[] | null>(null);
-  const [quotations, setQuotations] = useState<Quotation[] | null>(null);
+  // PERF-03: จำนวนนับที่เซิร์ฟเวอร์ (เดิมโหลดใบงาน/ใบเสนอราคาทั้งหมดมานับ)
+  const [jobs, setJobs] = useState<{ open: number; closed: number } | null>(null);
+  const [quotations, setQuotations] = useState<Record<string, number> | null>(null);
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [documents, setDocuments] = useState<SalesDocument[] | null>(null);
   // สรุปฝั่งเซิร์ฟเวอร์ (Phase 8) — สถานะ PM / ประกัน / Serial คำนวณที่ backend ทั้งหมด
@@ -129,8 +130,8 @@ export default function DashboardOverview() {
       const [s, c, j, q, bk, doc, ed, jd] = await Promise.all([
         plan.equipmentSummary ? safe(api.equipmentSummary()) : skip,
         plan.contracts ? safe(api.listContracts({})) : skip,
-        plan.jobs ? safe(api.listJobs({})) : skip,
-        plan.quotations ? safe(api.listQuotations({})) : skip,
+        plan.jobs ? safe(api.jobCounts({})) : skip,
+        plan.quotations ? safe(api.quotationCounts()) : skip,
         plan.bookings ? safe(api.listBookings({ from: day, to: day })) : skip,
         plan.documents ? safe(api.listDocuments({})) : skip,
         plan.equipmentDashboard ? safe(api.dashboardEquipment()) : skip,
@@ -141,8 +142,8 @@ export default function DashboardOverview() {
       setJobDash(jd);
       setSummary(s);
       setContracts(c ? c.items : null);
-      setJobs(j ? j.jobs : null);
-      setQuotations(q ? q.items : null);
+      setJobs(j ? { open: j.todo, closed: j.closed } : null);
+      setQuotations(q ? q.byStatus : null);
       setBookings(bk ? bk.items : null);
       setDocuments(doc ? doc.items : null);
       setLoading(false);
@@ -257,8 +258,7 @@ export default function DashboardOverview() {
 
     // 5) jobs open vs closed (donut)
     if (jobs && refJobs.current) {
-      const open = jobs.filter((j) => j.status === "OPEN").length;
-      const closed = jobs.filter((j) => j.status === "CLOSED").length;
+      const { open, closed } = jobs;
       donut(
         refJobs.current,
         [
@@ -276,11 +276,11 @@ export default function DashboardOverview() {
         DRAFT: PALETTE.slate2, SENT: PALETTE.accent, ACCEPTED: PALETTE.green,
         REJECTED: PALETTE.red, EXPIRED: PALETTE.amber,
       };
-      const present = st.filter((s) => quotations.some((qq) => qq.status === s));
+      const present = st.filter((s) => (quotations[s] ?? 0) > 0);
       column(
         refQuote.current,
         present.map((s) => (quotationStatusLabel as any)[s]),
-        present.map((s) => ({ y: quotations.filter((qq) => qq.status === s).length, color: colors[s] }))
+        present.map((s) => ({ y: quotations[s] ?? 0, color: colors[s] }))
       );
     }
   }, [hc, summary, contracts, jobs, quotations]);
@@ -293,7 +293,7 @@ export default function DashboardOverview() {
   const contractMoneyKpi = contracts ? dashboardContractMoney(contracts) : null;
   const outstanding = contractMoneyKpi?.overdueAmount ?? 0;
   const activeContracts = contracts ? contracts.filter((c) => c.status === "ACTIVE").length : 0;
-  const openJobs = jobs ? jobs.filter((j) => j.status === "OPEN").length : 0;
+  const openJobs = jobs ? jobs.open : 0;
   // คิววันนี้ (ไม่รวมที่ยกเลิก) และคิวที่ยังทำไม่เสร็จ
   const todayBookings = bookings ? bookings.filter((b) => b.status !== "CANCELLED") : [];
   const pendingBookings = todayBookings.filter((b) => b.status !== "DONE").length;
@@ -378,7 +378,7 @@ export default function DashboardOverview() {
 
   // ข้อมูลว่างของแต่ละกราฟ — ใช้ชุดเดียวกับที่ effect ใช้วาด
   const contractMoney = contractMoneyKpi ? contractMoneyKpi.collected + contractMoneyKpi.balance : 0;
-  const jobOpenClosed = jobs ? jobs.filter((j) => j.status === "OPEN" || j.status === "CLOSED").length : 0;
+  const jobOpenClosed = jobs ? jobs.open + jobs.closed : 0;
 
   return (
     <div>
@@ -557,7 +557,7 @@ export default function DashboardOverview() {
             {contracts ? chart("การเงินสัญญา", refFinance, "เก็บแล้ว vs คงเหลือตามสัญญา (ไม่รวมร่าง/ยกเลิก)", contractMoney === 0) : null}
             {contracts ? chart("สัญญาตามประเภท", refContractType, undefined, contracts.length === 0) : null}
             {jobs ? chart("งานบริการ", refJobs, "นับเฉพาะงานเปิดอยู่และปิดแล้ว (ไม่รวมพักงานและยกเลิก)", jobOpenClosed === 0) : null}
-            {quotations && quotations.length > 0 ? chart("ใบเสนอราคาตามสถานะ", refQuote) : null}
+            {quotations && Object.values(quotations).some((n) => n > 0) ? chart("ใบเสนอราคาตามสถานะ", refQuote) : null}
           </Box>
           <DashboardSummaryCard />
         </>

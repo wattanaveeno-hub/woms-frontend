@@ -42,6 +42,9 @@ const ROLE_LABEL: Record<Role, string> = {
   viewer: "ผู้ดู",
 };
 
+/** ซ่อนจากสายตาแต่โปรแกรมอ่านหน้าจออ่านได้ */
+const visuallyHidden = { border: 0, clip: "rect(0 0 0 0)", height: "1px", margin: "-1px", overflow: "hidden", padding: 0, position: "absolute", whiteSpace: "nowrap", width: "1px" } as const; // sx: ตัวเลข ≤ 1 = เปอร์เซ็นต์ จึงต้องใส่หน่วย px
+
 function Brand({ href }: { href: string }) {
   return (
     <Link href={href} style={{ textDecoration: "none" }} aria-label="ENTECH หน้าแรก">
@@ -98,7 +101,8 @@ export default function Header() {
       elevation={0}
       sx={{ borderBottom: "1px solid #e2e7ec", bgcolor: "#fff" }}
     >
-      <Toolbar disableGutters sx={{ gap: 1.5, minHeight: { xs: 60, md: 68 }, px: { xs: 1.5, md: 4 } }}>
+      {/* Final Acceptance 8 ธ.ค. 69: จอ 320–360 px (ซูม 400%) หัวเว็บล้นแนวนอน 12 px — ลดระยะห่างเฉพาะจอเล็ก */}
+      <Toolbar disableGutters sx={{ gap: { xs: 0.5, sm: 1.5 }, minHeight: { xs: 60, md: 68 }, px: { xs: 1, sm: 1.5, md: 4 } }}>
         {/* WS-02: โหมด /m ไม่มีเมนูข้าง — ปุ่มเปิดเมนูแสดงทุกขนาดจอ */}
         <IconButton
           edge="start"
@@ -196,7 +200,6 @@ export default function Header() {
         <Box
           component="button"
           type="button"
-          aria-label="เมนูผู้ใช้"
           aria-haspopup="menu"
           aria-controls={menuEl ? "user-menu" : undefined}
           onClick={(e: React.MouseEvent<HTMLElement>) => setMenuEl(e.currentTarget)}
@@ -204,8 +207,8 @@ export default function Header() {
             display: "flex",
             alignItems: "center",
             gap: "10px",
-            pl: 1,
-            pr: 0.5,
+            pl: { xs: 0.5, sm: 1 },
+            pr: { xs: 0, sm: 0.5 },
             py: 0.5,
             border: 0,
             borderRadius: "10px",
@@ -217,7 +220,10 @@ export default function Header() {
             "&:hover": { bgcolor: "#eef2f5" },
           }}
         >
-          <UserAvatar userId={user.id} name={user.name} size={36} />
+          {/* อักษรย่อในรูปประจำตัวซ้ำกับชื่อ — ซ่อนจากโปรแกรมอ่านหน้าจอ */}
+          <Box component="span" aria-hidden sx={{ display: "flex" }}>
+            <UserAvatar userId={user.id} name={user.name} size={36} />
+          </Box>
           <Box component="span" sx={{ display: { xs: "none", sm: "block" } }}>
             <Box component="b" sx={{ display: "block", fontSize: 14, lineHeight: 1.2, fontWeight: 700 }}>
               {user.name}
@@ -225,6 +231,10 @@ export default function Header() {
             <Box component="small" sx={{ display: "block", fontSize: 12, color: "#51626f" }}>
               {ROLE_LABEL[user.role]}
             </Box>
+          </Box>
+          {/* Final Acceptance (axe 2.5.3): ใช้ข้อความบนปุ่มเป็นชื่อปุ่ม (เดิม aria-label "เมนูผู้ใช้" ไม่ตรงกับชื่อ/บทบาทที่เห็น) + คำอธิบายสำหรับโปรแกรมอ่านหน้าจอ */}
+          <Box component="span" sx={visuallyHidden}>
+            เมนูผู้ใช้
           </Box>
         </Box>
         <Menu id="user-menu" anchorEl={menuEl} open={!!menuEl} onClose={() => setMenuEl(null)}>

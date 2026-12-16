@@ -58,8 +58,9 @@ export function WomsViewPills<V extends string>({
             }}
           >
             {o.label}
+            {/* Final Blocker (axe color-contrast): ตัวเลขบนปุ่มที่ไม่ได้เลือกเดิม opacity 0.7 → 4.4:1 ไม่ผ่าน AA ที่ 12px · 0.85 ≈ 7:1 */}
             {typeof o.count === "number" ? (
-              <Box component="span" sx={{ fontSize: 12, fontWeight: 700, opacity: on ? 0.85 : 0.7, fontVariantNumeric: "tabular-nums" }}>
+              <Box component="span" sx={{ fontSize: 12, fontWeight: 700, opacity: 0.85, fontVariantNumeric: "tabular-nums" }}>
                 {o.count}
               </Box>
             ) : null}

@@ -63,15 +63,21 @@ export default function MobileHome() {
     try {
       const from = today();
       const to = range === "today" ? today() : addDays(from, 7);
-      const [bk, jb] = await Promise.all([
+      const [bk, jb, board] = await Promise.all([
         // คิวช่างซ่อนไว้ก่อน (HIDE-01) — ไม่เรียก API คิวเมื่อปิดฟังก์ชัน
         FEATURES.techQueue ? api.myBookings({ from, to }) : Promise.resolve({ items: [] as Booking[] }),
-        // Redesign: ดึงทุกสถานะเพื่อนับ "เสร็จแล้ววันนี้" (ขอบเขตของช่าง = งานที่ได้รับมอบหมายเท่านั้น — บังคับที่ backend)
-        api.listJobs({}),
+        // PERF-01: งานที่ยังเปิดอยู่ของช่าง (ไม่โหลดประวัติงานที่ปิดแล้วทั้งหมด) — ขอบเขตบังคับที่ backend
+        api.listJobs({ status: "OPEN" }),
+        // งานของวันนี้ทุกสถานะ (นับ "เสร็จแล้ววันนี้") · review M-1: ใช้รายการใบงานของช่างเอง (วันนี้)
+        //   ไม่พึ่ง action-board ของ Admin — ถ้าส่วนนี้โหลดไม่ได้ หน้าช่างยังใช้งานได้
+        api
+          .listJobs({ from: today(), to: today() })
+          .then((r) => r.jobs.filter((j) => j.status !== "CANCELLED"))
+          .catch(() => null),
       ]);
       setBookings(bk.items);
-      setAllJobs(jb.jobs);
-      setJobs(jb.jobs.filter((j) => j.status === "OPEN"));
+      if (board) setAllJobs(board);
+      setJobs(jb.jobs);
       setError(null);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "โหลดข้อมูลไม่สำเร็จ");

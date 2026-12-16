@@ -21,7 +21,7 @@ import { fmtMoney } from "@/lib/options";
 import { FEATURES } from "@/lib/features";
 import type { Contract, EquipmentDashboard, JobDashboard, JobListItem } from "@/lib/types";
 import { useAutoRefresh } from "@/lib/useAutoRefresh";
-import { api, JOB_ISSUE_CATEGORY_LABELS, type JobIssue } from "@/lib/api";
+import { api, type JobActionBoard, JOB_ISSUE_CATEGORY_LABELS, type JobIssue } from "@/lib/api";
 import type { AppNotification } from "@/lib/types";
 
 type Tone = "red" | "amber" | "blue" | "neutral";
@@ -64,16 +64,17 @@ function feedTime(iso: string): string {
   return `${dm === today ? "วันนี้" : dm} ${g("hour")}:${g("minute")} น.`;
 }
 
-const names = (js: JobListItem[], max = 2) => {
-  const head = js.slice(0, max).map((j) => `${j.jobId} ${j.contactName || j.jobName}`);
-  return js.length > max ? `${head.join(" · ")} · อีก ${js.length - max} งาน` : head.join(" · ");
+/** PERF-03: g = จำนวนทั้งหมด + ใบแรก ๆ จากเซิร์ฟเวอร์ */
+const names = (g: { count: number; items: JobListItem[] }, max = 2) => {
+  const head = g.items.slice(0, max).map((j) => `${j.jobId} ${j.contactName || j.jobName}`);
+  return g.count > max ? `${head.join(" · ")} · อีก ${g.count - max} งาน` : head.join(" · ");
 };
 
 /** งานที่ช่างทำเสร็จแล้วในวันนั้น (ส่งงาน/ยืนยัน/ปิด) */
 const isDone = (j: JobListItem) => j.status === "CLOSED" || (j as any).stage === "SUBMITTED" || (j as any).stage === "CONFIRMED";
 
 export default function DashboardActionBoard({
-  jobs,
+  board,
   jobDash,
   equipDash,
   contracts,
@@ -81,7 +82,8 @@ export default function DashboardActionBoard({
 }: {
   /** ปุ่มเพิ่มบนหัวหน้า (หน้าหลักส่ง "รายงาน & ส่งออก" มา) */
   actions?: React.ReactNode;
-  jobs: JobListItem[] | null;
+  /** PERF-03: สรุปจากเซิร์ฟเวอร์ (เดิมรับใบงานทั้งหมด) */
+  board: JobActionBoard | null;
   jobDash: JobDashboard | null;
   equipDash: EquipmentDashboard | null;
   contracts: Contract[] | null;
@@ -112,25 +114,17 @@ export default function DashboardActionBoard({
     };
   }, [has, tick]);
 
-  const open = useMemo(() => (jobs ?? []).filter((j) => j.status === "OPEN"), [jobs]);
-  const overdue = useMemo(() => open.filter((j) => j.jobDate && j.jobDate < today).sort((a, b) => a.jobDate.localeCompare(b.jobDate)), [open, today]);
-  const submitted = useMemo(() => open.filter((j) => (j as any).stage === "SUBMITTED"), [open]);
-  const reschedule = useMemo(() => open.filter((j) => (j.rescheduleRequests ?? []).some((r) => r.status === "PENDING")), [open]);
-  const todayJobs = useMemo(
-    () => (jobs ?? []).filter((j) => j.jobDate === today && j.status !== "CANCELLED").sort((a, b) => (a.jobTime || "").localeCompare(b.jobTime || "")),
-    [jobs, today]
-  );
-
-  // FB-18: เซลล์แจ้งเลื่อนแบบไม่มีกำหนด รอ Admin พักงาน (เลื่อนไม่นานเข้าเช็คคิวเองแล้ว)
-  const salesHold = useMemo(
-    () => open.filter((j) => {
-      const last = (j.salesPostpones ?? [])[(j.salesPostpones ?? []).length - 1];
-      return !!last && (last.kind === "INDEFINITE" || !!last.requeueError);
-    }),
-    [open]
-  );
+  const empty = { count: 0, items: [] as JobListItem[] };
+  const overdue = board?.overdue ?? empty;
+  const submitted = board?.submitted ?? empty;
+  const reschedule = board?.reschedule ?? empty;
+  const salesHold = board?.salesHold ?? empty;
   // FB-13: ใบงานที่ยังจัดเครื่องไม่ครบ
-  const toAllocate = useMemo(() => open.filter((j) => ((j as any).machinesToAllocate ?? 0) > 0), [open]);
+  const toAllocate = board?.toAllocate ?? empty;
+  const todayJobs = useMemo(
+    () => [...(board?.todayJobs ?? [])].sort((a, b) => (a.jobTime || "").localeCompare(b.jobTime || "")),
+    [board]
+  );
 
   const items: ActionItem[] = [];
   // FB-24 (07/12/69): ช่าง/เซลล์แจ้งปัญหาในใบงาน — อยู่บนสุดจน Admin ปิดเรื่อง
@@ -145,14 +139,14 @@ export default function DashboardActionBoard({
       tone: "red",
       primary: true,
     });
-  if (overdue.length)
-    items.push({ key: "overdue", count: overdue.length, title: "งานเลยวันนัด ยังไม่ปิด", detail: names(overdue), href: "/jobs?status=OPEN&dateScope=OVERDUE", cta: "ดูงาน", tone: "red" });
+  if (overdue.count)
+    items.push({ key: "overdue", count: overdue.count, title: "งานเลยวันนัด ยังไม่ปิด", detail: names(overdue), href: "/jobs?status=OPEN&dateScope=OVERDUE", cta: "ดูงาน", tone: "red" });
   if (queue?.waitAssign)
     items.push({ key: "assign", count: queue.waitAssign, title: "คิวใหม่รอจัดช่าง", detail: "เปิดบอร์ดคิวเพื่อเลือกช่างและวันนัด", href: "/service-queue", cta: "จัดช่าง", tone: "amber", primary: true });
   if (queue?.techReplied)
     items.push({ key: "replied", count: queue.techReplied, title: "ช่างตอบแล้ว รอ Admin รับคิว", detail: "ตรวจวันเวลาที่ช่างรับ แล้วส่งให้เซลล์ยืนยันกับลูกค้า", href: "/service-queue", cta: "รับคิว", tone: "amber", primary: true });
-  if (reschedule.length)
-    items.push({ key: "resched", count: reschedule.length, title: "ช่างขอเลื่อนนัด", detail: names(reschedule), href: reschedule.length === 1 ? `/jobs/${reschedule[0].jobId}` : "/jobs?status=OPEN", cta: "พิจารณา", tone: "amber" });
+  if (reschedule.count)
+    items.push({ key: "resched", count: reschedule.count, title: "ช่างขอเลื่อนนัด", detail: names(reschedule), href: reschedule.count === 1 && reschedule.items[0] ? `/jobs/${reschedule.items[0].jobId}` : "/jobs?status=OPEN", cta: "พิจารณา", tone: "amber" });
   // FB-21: เซลล์กดตามคิว — Admin ยังไม่ได้ดำเนินการต่อ
   if (queue?.followUps)
     items.push({
@@ -170,10 +164,10 @@ export default function DashboardActionBoard({
     items.push({ key: "sales-postponed", count: queue.salesPostponed, title: "เซลล์แจ้งเลื่อน → กลับเข้าเช็คคิวแล้ว", detail: "รอ Admin จัดช่างและวันนัดใหม่", href: "/service-queue", cta: "จัดช่าง", tone: "amber" });
   if (queue?.techPostponed)
     items.push({ key: "tech-postponed", count: queue.techPostponed, title: "ช่างขอเลื่อน (อนุมัติแล้ว) → กลับเข้าเช็คคิวแล้ว", detail: "รอ Admin จัดช่างและวันนัดใหม่", href: "/service-queue", cta: "จัดช่าง", tone: "amber" });
-  if (isQueueAdmin && salesHold.length)
-    items.push({ key: "sales-hold", count: salesHold.length, title: "เซลล์แจ้งเลื่อน รอ Admin ตัดสินใจ", detail: names(salesHold), href: salesHold.length === 1 ? `/jobs/${salesHold[0].jobId}` : "/jobs?status=OPEN", cta: "พิจารณา", tone: "amber" });
-  if (isQueueAdmin && toAllocate.length)
-    items.push({ key: "allocate", count: toAllocate.length, title: "ใบงานยังไม่ได้จัดเครื่อง", detail: names(toAllocate), href: toAllocate.length === 1 ? `/jobs/${toAllocate[0].jobId}` : "/jobs?status=OPEN&stage=ALLOCATE", cta: "จัดเครื่อง", tone: "amber" });
+  if (isQueueAdmin && salesHold.count)
+    items.push({ key: "sales-hold", count: salesHold.count, title: "เซลล์แจ้งเลื่อน รอ Admin ตัดสินใจ", detail: names(salesHold), href: salesHold.count === 1 && salesHold.items[0] ? `/jobs/${salesHold.items[0].jobId}` : "/jobs?status=OPEN", cta: "พิจารณา", tone: "amber" });
+  if (isQueueAdmin && toAllocate.count)
+    items.push({ key: "allocate", count: toAllocate.count, title: "ใบงานยังไม่ได้จัดเครื่อง", detail: names(toAllocate), href: toAllocate.count === 1 && toAllocate.items[0] ? `/jobs/${toAllocate.items[0].jobId}` : "/jobs?status=OPEN&stage=ALLOCATE", cta: "จัดเครื่อง", tone: "amber" });
   // FB-27 (Feedback 30/11/69): คิวที่อาจซ้ำ — ประเภทงานเดียวกัน ลูกค้า/สาขาเดียวกัน หรือเครื่องเดียวกัน
   if (queue?.duplicates)
     items.push({
@@ -187,8 +181,8 @@ export default function DashboardActionBoard({
     });
   if (queue?.readyToOpen)
     items.push({ key: "ready", count: queue.readyToOpen, title: "ลูกค้ายืนยันแล้ว รอเปิด JN", detail: "Admin กดเปิดใบงานจากคิวที่ลูกค้าตกลงแล้ว", href: "/service-queue", cta: "เปิด JN", tone: "blue", primary: true });
-  if (submitted.length)
-    items.push({ key: "review", count: submitted.length, title: "ช่างส่งงานแล้ว รอตรวจปิด", detail: names(submitted), href: submitted.length === 1 ? `/jobs/${submitted[0].jobId}` : "/jobs?status=OPEN", cta: "ตรวจงาน", tone: "blue" });
+  if (submitted.count)
+    items.push({ key: "review", count: submitted.count, title: "ช่างส่งงานแล้ว รอตรวจปิด", detail: names(submitted), href: submitted.count === 1 && submitted.items[0] ? `/jobs/${submitted.items[0].jobId}` : "/jobs?status=OPEN", cta: "ตรวจงาน", tone: "blue" });
   if (payQueue)
     items.push({ key: "pay", count: payQueue, title: "เงินเข้ารอตรวจสอบ", detail: "สลิปที่แนบมาแล้ว รอยืนยันยอด", href: "/finance/queue", cta: "ตรวจสลิป", tone: "blue" });
   if (equipDash?.byPmStatus.OVERDUE)
@@ -247,7 +241,7 @@ export default function DashboardActionBoard({
       </Stack>
 
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0,1fr))", md: "repeat(4, minmax(0,1fr))" }, gap: 1.5 }}>
-        {jobs ? kpi("งานวันนี้", todayJobs.length, `เสร็จแล้ว ${doneToday} · เหลือ ${todayJobs.length - doneToday}`, "/jobs?status=OPEN&dateScope=TODAY") : null}
+        {board ? kpi("งานวันนี้", board.todayTotal ?? todayJobs.length, `เสร็จแล้ว ${doneToday} · เหลือ ${(board.todayTotal ?? todayJobs.length) - doneToday}`, "/jobs?status=OPEN&dateScope=TODAY") : null}
         {jobDash
           ? kpi("งานที่เปิดอยู่", jobDash.open, jobDash.overdue ? `เลยนัด ${jobDash.overdue}` : "ไม่มีงานเลยนัด", "/jobs?status=OPEN", jobDash.overdue ? "#b3261e" : undefined)
           : null}

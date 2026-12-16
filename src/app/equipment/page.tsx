@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useServerPage } from "@/lib/useServerPage";
 import { fmtDate } from "@/lib/date";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -158,6 +159,9 @@ export default function EquipmentPage() {
   const router = useRouter();
   const { has } = useAuth();
   const [items, setItems] = useState<Equipment[]>([]);
+  // PERF-01: แบ่งหน้าที่เซิร์ฟเวอร์ (ตัวกรอง/ค้นหาทำที่เซิร์ฟเวอร์ทั้งคลัง)
+  const [pageSize, setPageSize] = useState(25);
+  const [total, setTotal] = useState(0);
   const [options, setOptions] = useState<Options | null>(null);
   // MCH-02: การ์ด 2 แถว — ตัวเลขทั้งหมดมาจาก /api/dashboard/equipment (นับฝั่งเซิร์ฟเวอร์จากทั้งคลัง)
   const [dash, setDash] = useState<EquipmentDashboard | null>(null);
@@ -208,6 +212,8 @@ export default function EquipmentPage() {
   const companyWarranty = f.companyWarranty as WarrantyStatus | "";
   const condition = (["NEW", "USED", "DEMO"].includes(f.condition) ? f.condition : "") as "" | "NEW" | "USED" | "DEMO";
   const q = f.q;
+  // review L-6: เปลี่ยนตัวกรองแล้วกลับหน้า 1 ใน render เดียวกัน (ยิง API ครั้งเดียว)
+  const [page, setPage] = useServerPage(JSON.stringify([status, warranty, model, zone, category, warehouse, serialState, contractState, pmStatus, dealType, companyWarranty, condition, q]));
   const setStatus = (v: EquipmentStatus | "") => setF({ status: v });
   const setWarranty = (v: WarrantyStatus | "") => setF({ warranty: v });
   const setModel = (v: string) => setF({ model: v });
@@ -237,6 +243,7 @@ export default function EquipmentPage() {
     if (q) p.set("q", q);
     return p.toString() ? `?${p}` : "";
   }, [status, warranty, model, zone, category, warehouse, serialState, contractState, pmStatus, dealType, companyWarranty, condition, q]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -308,16 +315,19 @@ export default function EquipmentPage() {
         condition: condition || undefined,
         companyWarranty: companyWarranty || undefined,
         q: q || undefined,
+        page,
+        pageSize,
       });
       if (seq !== loadSeqRef.current) return;
       setItems(res.items);
+      setTotal(res.total ?? res.items.length);
     } catch (e) {
       if (seq !== loadSeqRef.current) return;
       setError(e instanceof ApiError ? e.message : "โหลดข้อมูลไม่สำเร็จ");
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [status, warranty, model, zone, category, warehouse, serialState, contractState, pmStatus, dealType, companyWarranty, condition, q]);
+  }, [status, warranty, model, zone, category, warehouse, serialState, contractState, pmStatus, dealType, companyWarranty, condition, q, page, pageSize]);
 
   useEffect(() => {
     api.getOptions().then(setOptions).catch(() => setOptions(null));
@@ -329,7 +339,8 @@ export default function EquipmentPage() {
   }, [load]);
 
   const shows = (key: ColumnKey) => visible.includes(key);
-  const tempCount = items.filter((i) => i.needsSerial).length;
+  // จำนวนเครื่องที่ยังไม่มี SN: จากสรุปคลังของเซิร์ฟเวอร์ (ทั้งคลัง ไม่ใช่เฉพาะหน้าที่เห็น)
+  const tempCount = dash?.needsSerial ?? 0;
 
   // ---- การเลือกเครื่อง (ใช้ id ของเครื่อง ไม่ใช่ serial) ----
   // เก็บตัวเครื่องไว้ด้วย เพื่อให้แถบสรุปยังแสดงได้แม้ผู้ใช้เปลี่ยน filter จนแถวนั้นหายไปจากตาราง
@@ -462,7 +473,7 @@ export default function EquipmentPage() {
     <>
       <WomsPageHeader
         title="คลังเครื่อง"
-        subtitle={loading ? "กำลังโหลด…" : `${items.length} เครื่อง${tempCount ? ` · ยังไม่มี SN ${tempCount} เครื่อง` : ""}`}
+        subtitle={loading ? "กำลังโหลด…" : `พบ ${total} เครื่อง${tempCount ? ` · ทั้งคลังยังไม่มี SN ${tempCount} เครื่อง` : ""}`}
         actions={
           <>
             <ServerImport
@@ -702,8 +713,7 @@ export default function EquipmentPage() {
         loading={loading}
         error={error}
         onRetry={load}
-        pageSize={10}
-        initialSort={{ key: "serial", dir: "asc" }}
+        server={{ page, pageSize, total, onPage: setPage, onPageSize: (n) => { setPageSize(n); setPage(1); } }}
         onRowClick={(it) => router.push(`/equipment/${it.id}`)}
         emptyTitle="ยังไม่มีเครื่องที่ตรงเงื่อนไข"
         emptyAction={

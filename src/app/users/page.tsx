@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { bangkokDateTime } from "@/lib/date";
 import type { SalesTeamView } from "@/lib/api";
 import { api, ApiError } from "@/lib/api";
@@ -95,29 +95,34 @@ export default function UsersPage() {
   const [teamBusy, setTeamBusy] = useState(false);
   const teamOf = (uid: string) => salesTeams.find((t) => t.active !== false && t.memberIds.includes(uid)) ?? null;
 
-  const load = async () => {
+  // Final Acceptance 8 ธ.ค. 69 (ESLint exhaustive-deps): load คงที่ด้วย useCallback · โหลดแคตตาล็อกบทบาทครั้งเดียวผ่าน ref (ไม่ทำให้ load เปลี่ยนแล้วโหลดซ้ำ)
+  const catalogLoaded = useRef(false);
+  const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
     try {
       const r = await api.listUsers();
       setItems(r.items);
       api.salesTeams().then((t) => setSalesTeams(t.items)).catch(() => setSalesTeams([]));
-      if (canManage && !catalog) {
+      if (canManage && !catalogLoaded.current) {
+        catalogLoaded.current = true;
         const [ro, c] = await Promise.all([api.listRoles().catch(() => null), api.rolesCatalog().catch(() => null)]);
         if (ro) setRoleItems(ro.items);
         if (c) setCatalog(c);
+        // review L7: โหลดไม่สำเร็จ → ให้โหลดใหม่ได้ในครั้งถัดไป (ไม่ค้างแคตตาล็อกว่างจนรีเฟรชหน้า)
+        if (!ro || !c) catalogLoaded.current = false;
       }
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : "โหลดข้อมูลไม่สำเร็จ");
     } finally {
       setLoading(false);
     }
-  };
+  }, [canManage]);
 
   useEffect(() => {
     if (status === "authed" && canView) load();
     else if (status === "authed") setLoading(false);
-  }, [status, canView]);
+  }, [status, canView, load]);
 
   if (status !== "authed") return null;
   // เปิด URL ตรงโดยไม่มีสิทธิ์ (เช่น Administrator ตาม BR-11.1) — backend ตอบ 403 ทุก endpoint ของ /api/users อยู่แล้ว

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useServerPage } from "@/lib/useServerPage";
 import { fmtDate } from "@/lib/date";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -73,6 +74,12 @@ export default function QuotationsPage() {
   const canFinance = has("finance:view");
   const [fin, setFin] = useState<Record<string, FinanceRow>>({});
   const [error, setError] = useState<string | null>(null);
+  // PERF-01: แบ่งหน้าที่เซิร์ฟเวอร์ · จำนวน/ยอดต่อขั้นนับที่เซิร์ฟเวอร์ (ทุกใบ ไม่ใช่เฉพาะหน้าที่เห็น)
+  // review L-6: เปลี่ยนตัวกรองแล้วกลับหน้า 1 ใน render เดียวกัน (ยิง API ครั้งเดียว)
+  const [page, setPage] = useServerPage(JSON.stringify([status, q, stage]));
+  const [pageSize, setPageSize] = useState(25);
+  const [total, setTotal] = useState(0);
+  const [stages, setStages] = useState<Record<Stage, { count: number; total: number }> | null>(null);
 
   const seqRef = useRef(0);
   const load = useCallback(async () => {
@@ -80,12 +87,16 @@ export default function QuotationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [res, f] = await Promise.all([
-        api.listQuotations({ status: status || undefined, q: q || undefined }),
-        canFinance ? financeApi.list({ status: status || undefined, q: q || undefined }).catch(() => null) : Promise.resolve(null),
+      const [res, sum] = await Promise.all([
+        api.listQuotations({ status: status || undefined, q: q || undefined, stage: stage || undefined, page, pageSize }),
+        api.quotationStages(q || undefined).catch(() => null),
       ]);
+      // ยอดการเงินเฉพาะแถวในหน้านี้
+      const f = canFinance && res.items.length ? await financeApi.list({ ids: res.items.map((x) => x.id) }).catch(() => null) : null;
       if (seq !== seqRef.current) return;
       setItems(res.items);
+      setTotal(res.total ?? res.items.length);
+      setStages(sum);
       setFin(Object.fromEntries((f?.items ?? []).map((r) => [r.id, r])));
     } catch (e) {
       if (seq !== seqRef.current) return;
@@ -93,7 +104,8 @@ export default function QuotationsPage() {
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
-  }, [status, q, canFinance]);
+  }, [status, q, canFinance, stage, page, pageSize]);
+
 
   useEffect(() => {
     load();
@@ -139,7 +151,7 @@ export default function QuotationsPage() {
     <>
       <WomsPageHeader
         title="ใบเสนอราคา"
-        subtitle={loading ? "กำลังโหลด…" : `${items.length} ใบ · กดที่ขั้นด้านล่างเพื่อกรอง (กดซ้ำเพื่อดูทั้งหมด)`}
+        subtitle={loading ? "กำลังโหลด…" : `พบ ${total} ใบ · กดที่ขั้นด้านล่างเพื่อกรอง (กดซ้ำเพื่อดูทั้งหมด)`}
         actions={
           has("quotations:create") ? (
             <Button component={Link} href="/quotations/new" variant="contained" startIcon={<AddIcon />}>
@@ -155,7 +167,7 @@ export default function QuotationsPage() {
         sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0,1fr))", sm: "repeat(3, minmax(0,1fr))", lg: "repeat(6, minmax(0,1fr))" }, gap: 1, mb: 2 }}
       >
         {STAGES.map((st) => {
-          const rows = items.filter((x) => stageOf(x) === st.key);
+          const sum = stages?.[st.key];
           const on = stage === st.key;
           return (
             <Box
@@ -179,8 +191,8 @@ export default function QuotationsPage() {
               }}
             >
               <Typography variant="body2" sx={{ fontSize: 13 }}>{st.label}</Typography>
-              <Typography sx={{ fontSize: 22, fontWeight: 700, color: "text.primary", lineHeight: 1.2 }}>{loading ? "…" : rows.length}</Typography>
-              <Typography variant="body2" sx={{ fontSize: 13 }}>฿{fmtMoney(rows.reduce((a, x) => a + (x.total || 0), 0))}</Typography>
+              <Typography sx={{ fontSize: 22, fontWeight: 700, color: "text.primary", lineHeight: 1.2 }}>{sum ? sum.count : "…"}</Typography>
+              <Typography variant="body2" sx={{ fontSize: 13 }}>฿{fmtMoney(sum?.total ?? 0)}</Typography>
             </Box>
           );
         })}
@@ -194,13 +206,13 @@ export default function QuotationsPage() {
 
       <WomsDataTable
         caption="รายการใบเสนอราคา"
-        rows={stage ? items.filter((x) => stageOf(x) === stage) : items}
+        rows={items}
+        server={{ page, pageSize, total, onPage: setPage, onPageSize: (n) => { setPageSize(n); setPage(1); } }}
         columns={columns}
         rowKey={(x) => x.id}
         loading={loading}
         error={error}
         onRetry={load}
-        pageSize={10}
         onRowClick={(x) => router.push(`/quotations/${x.id}`)}
         emptyTitle="ยังไม่มีใบเสนอราคาที่ตรงเงื่อนไข"
         emptyAction={

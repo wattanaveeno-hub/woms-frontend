@@ -65,8 +65,10 @@ export default function QuotationDetailPage() {
   const toast = useToast();
   const dialog = useDialog();
   // ปุ่มแสดงตามสิทธิ์เดียวกับที่ backend บังคับ (เดิมแสดงปุ่มเปลี่ยนสถานะ/ลบ/PDF ให้ทุกคน แล้วไปโดน 403)
-  const { has } = useAuth();
+  const { has, user } = useAuth();
   const canStatus = has("quotations:status");
+  // Final Acceptance (review M3): เซลล์บันทึกสถานะได้ แต่ผูก/ปลดใบงานไม่ได้ (QT-03 · backend ตอบ 403) — ไม่แสดงปุ่ม
+  const canLinkJob = canStatus && user?.role !== "sales";
   const canDelete = has("quotations:delete");
   const canPrint = has("quotations:print");
   // FB-21 แก้ไขตามสิทธิ์และสถานะที่ตกลง
@@ -531,7 +533,7 @@ export default function QuotationDetailPage() {
             เปิดงานจาก QUO
           </Button>
         ) : null}
-        {canStatus && !x.jobId && x.status !== "CANCELLED" && x.status !== "REJECTED" ? (
+        {canLinkJob && !x.jobId && x.status !== "CANCELLED" && x.status !== "REJECTED" ? (
           <Button
             variant="outlined"
             disabled={acting}
@@ -557,7 +559,7 @@ export default function QuotationDetailPage() {
             ผูกกับใบงานที่มีอยู่
           </Button>
         ) : null}
-        {canStatus && x.jobId && !x.jobId.startsWith("PENDING:") ? (
+        {canLinkJob && x.jobId && !x.jobId.startsWith("PENDING:") ? (
           <Button variant="outlined" color="warning" disabled={acting} onClick={unlinkJob} data-testid="quotation-unlink-job">
             ปลดการผูกใบงาน
           </Button>

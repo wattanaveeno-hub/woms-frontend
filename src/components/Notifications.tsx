@@ -73,8 +73,9 @@ export default function Notifications() {
         await Promise.all([
           plan.jobDashboard ? safe(api.dashboardJobs()) : skip,
           // งานเลยกำหนดนัด: ให้เซิร์ฟเวอร์เป็นคนเทียบวันที่ ไม่ใช่เบราว์เซอร์
-          plan.overdueJobs ? safe(api.listJobs({ status: "OPEN", dateScope: "OVERDUE" })) : skip,
-          plan.openJobs ? safe(api.listJobs({ status: "OPEN" })) : skip,
+          // PERF-01: แสดง 8 รายการแรก — ขอเฉพาะหน้าแรกจากเซิร์ฟเวอร์ (ไม่โหลดทั้งหมด)
+          plan.overdueJobs ? safe(api.listJobs({ status: "OPEN", dateScope: "OVERDUE", page: 1, pageSize: 8 })) : skip,
+          plan.openJobs ? safe(api.listJobs({ status: "OPEN", page: 1, pageSize: 1 })) : skip,
           plan.contracts ? safe(api.listContracts({})) : skip,
           plan.equipmentSummary ? safe(api.equipmentSummary()) : skip,
           plan.submissions ? safe(api.listSubmissions({ status: "PENDING" })) : skip,
@@ -111,7 +112,7 @@ export default function Notifications() {
 
       // งานเลยกำหนดนัด — รายการมาจาก backend ที่กรองด้วยวันที่ของเซิร์ฟเวอร์แล้ว
       const overdueJobs = overdueRes?.jobs ?? [];
-      const openCount = jobDash?.open ?? openRes?.jobs.length ?? 0;
+      const openCount = jobDash?.open ?? openRes?.total ?? openRes?.jobs.length ?? 0;
       overdueJobs.slice(0, 8).forEach((j) =>
         list.push({
           id: "job-" + j.jobId,
@@ -194,12 +195,13 @@ export default function Notifications() {
   const count = notifs.filter((n) => n.sev === "red").length;
   const total = notifs.length;
 
-  const label = count ? `งานค้างที่ต้องติดตาม — ด่วน ${count} รายการ` : "งานค้างที่ต้องติดตาม";
+  const label = count ? `งานค้างที่ต้องติดตาม — ด่วน ${count > 99 ? "99+" : count} รายการ` : "งานค้างที่ต้องติดตาม";
   return (
     <>
       <Tooltip title={label}>
         <IconButton aria-label={label} aria-haspopup="dialog" onClick={(e) => setAnchor(e.currentTarget)}>
-          <Badge color="error" badgeContent={count > 99 ? "99+" : count} invisible={count === 0}>
+          {/* Final Acceptance: ไม่ใส่เลข 0 ที่ซ่อนอยู่ใน DOM (axe 2.5.3 นับเป็นข้อความบนปุ่มที่ไม่อยู่ในชื่อปุ่ม) */}
+          <Badge color="error" badgeContent={count > 99 ? "99+" : count || undefined} invisible={count === 0}>
             <PendingActionsIcon />
           </Badge>
         </IconButton>

@@ -44,10 +44,11 @@ async function runSection(key: SearchSectionKey, q: string): Promise<{ total: nu
   const top = <T,>(xs: T[]) => xs.slice(0, SEARCH_PER_SECTION);
   switch (key) {
     case "jobs": {
-      const r: any = await api.listJobs({ q, status: "ALL" as any });
-      const items: any[] = Array.isArray(r) ? r : r.items ?? [];
+      // PERF-01: ค้นที่เซิร์ฟเวอร์ทั้งระบบ แต่รับกลับเฉพาะหน้าแรก + จำนวนทั้งหมด
+      const r = await api.listJobs({ q, page: 1, pageSize: SEARCH_PER_SECTION });
+      const items: any[] = r.jobs ?? [];
       return {
-        total: Array.isArray(r) ? r.length : Number(r.count ?? items.length),
+        total: Number(r.total ?? items.length),
         hits: top(items).map((j) => ({
           id: j.jobId,
           href: `/jobs/${encodeURIComponent(j.jobId)}`,
@@ -77,10 +78,10 @@ async function runSection(key: SearchSectionKey, q: string): Promise<{ total: nu
       return { total: r.counts.customers + r.counts.sites, hits: top(hits) };
     }
     case "equipment": {
-      const r: any = await api.listEquipment({ q } as any);
+      const r = await api.listEquipment({ q, page: 1, pageSize: SEARCH_PER_SECTION });
       const items: any[] = r.items ?? [];
       return {
-        total: Number(r.count ?? items.length),
+        total: Number(r.total ?? items.length),
         hits: top(items).map((e) => ({
           id: e.id,
           href: `/equipment/${encodeURIComponent(e.id)}`,
@@ -97,9 +98,9 @@ async function runSection(key: SearchSectionKey, q: string): Promise<{ total: nu
       };
     }
     case "quotations": {
-      const r = await api.listQuotations({ q });
+      const r = await api.listQuotations({ q, page: 1, pageSize: SEARCH_PER_SECTION });
       return {
-        total: r.count ?? r.items.length,
+        total: r.total ?? r.items.length,
         hits: top(r.items).map((x: any) => ({ id: x.id, href: `/quotations/${encodeURIComponent(x.id)}`, title: x.quotationNo, detail: join(x.customerName, x.issueDate ? fmtDate(x.issueDate) : "") })),
       };
     }

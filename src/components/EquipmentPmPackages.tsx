@@ -43,7 +43,7 @@ const REQ_STATUS: Record<string, string> = { PENDING: "รออนุมัต�
 type Policy = Awaited<ReturnType<typeof api.pmPackagePolicy>>;
 
 export default function EquipmentPmPackages({ equipmentId }: { equipmentId: string }) {
-  const { has } = useAuth();
+  const { has, user } = useAuth();
   const [items, setItems] = useState<PmPackageItem[] | null>(null);
   const [ledger, setLedger] = useState<PmPackageLedgerItem[]>([]);
   const [work, setWork] = useState<PmWorkInfo | null>(null);
@@ -70,7 +70,10 @@ export default function EquipmentPmPackages({ equipmentId }: { equipmentId: stri
   const perms = new Set(policy?.myPermissions ?? []);
   // RB-11: นโยบายเปิดแล้ว → เฉพาะผู้ได้ pmpkg:activate (Backend บังคับ) · นโยบายปิด → แสดงปุ่มเพื่อให้ระบบแจ้งว่าเกณฑ์รออนุมัติ
   const canActivate =
-    policy && policy.activationPolicy !== "DISABLED" ? perms.has("pmpkg:activate") : has("payments:verify") || has("quotations:status");
+    policy && policy.activationPolicy !== "DISABLED"
+      ? perms.has("pmpkg:activate")
+      : // Final Acceptance (review M3): เซลล์มี quotations:status แล้วแต่ backend ห้ามเซลล์เปิดสิทธิ์ (403) — ไม่แสดงปุ่ม
+        (has("payments:verify") || has("quotations:status")) && user?.role !== "sales";
   const canRequest = !!policy?.adjustmentsEnabled && perms.has("pmpkg:request");
   const [deciding, setDeciding] = useState<{ r: PmPackageRequestItem; approve: boolean } | null>(null);
   const [decideReason, setDecideReason] = useState("");

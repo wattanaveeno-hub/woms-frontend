@@ -38,6 +38,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import PartForm from "@/components/PartForm";
 import NumberInput from "@/components/NumberInput";
 import { CustomerSitePicker } from "@/components/JobForm";
+import { bangkokToday } from "@/lib/date";
 import type { EquipmentModelMaster } from "@/lib/types";
 
 const EMPTY: QuotationFormValues = {
@@ -78,6 +79,8 @@ export default function QuotationForm({
 }: QuotationFormProps) {
   const [v, setV] = useState<QuotationFormValues>({
     ...EMPTY,
+    // Final Acceptance 8 ธ.ค. 69 (UX): ใบใหม่ตั้งวันที่ออก = วันนี้ (เวลาไทย) — เดิมว่างทุกครั้ง ผู้ใช้ต้องเลือกเองก่อนบันทึกได้
+    issueDate: bangkokToday(),
     ...initial,
     lines: initial?.lines && initial.lines.length ? initial.lines : EMPTY.lines,
   });
@@ -211,6 +214,8 @@ export default function QuotationForm({
     <TextField
       size="small"
       label={narrow ? label : undefined}
+      // Final Acceptance 8 ธ.ค. 69 (UX): จอ 1280px ช่องราคาถูกบีบจนเห็นแค่ 4 หลัก (45000 แสดงเป็น 4500) — กำหนดความกว้างขั้นต่ำ
+      sx={narrow ? undefined : { minWidth: 112 }}
       {...money.props(key, value, onChange, { style: { textAlign: "right" }, "aria-label": label })}
     />
   );
@@ -431,8 +436,8 @@ export default function QuotationForm({
           ))}
         </Stack>
       ) : (
-        <Paper variant="outlined">
-          <Table size="small" aria-label="รายการในใบเสนอราคา">
+        <Paper variant="outlined" sx={{ overflowX: "auto" }}>
+          <Table size="small" aria-label="รายการในใบเสนอราคา" sx={{ minWidth: 900 }}>
             <TableHead>
               <TableRow>
                 <TableCell sx={{ width: 40 }}>#</TableCell>

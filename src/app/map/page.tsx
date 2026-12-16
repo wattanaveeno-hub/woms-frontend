@@ -113,7 +113,8 @@ export default function MapPage() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      setItems((await api.listEquipment()).items);
+      // PERF-01: แผนที่ต้องใช้ทุกเครื่อง แต่ขอเฉพาะฟิลด์ที่ใช้แสดง
+      setItems((await api.listEquipment({ view: "map" })).items);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "โหลดข้อมูลไม่สำเร็จ");
     }

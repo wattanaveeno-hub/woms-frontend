@@ -50,7 +50,7 @@ function NewQuotationPageInner() {
   }, []);
 
   useEffect(() => {
-    api.listPartners().then((r) => setPartners(r.items)).catch(() => setPartners([]));
+    // PERF-01: ไม่โหลดลูกค้าทั้งระบบ — ฟอร์มเลือกลูกค้าผ่านช่องค้นหา (CustomerSitePicker ค้นที่เซิร์ฟเวอร์)
   }, []);
 
   const submit = async (values: QuotationFormValues) => {

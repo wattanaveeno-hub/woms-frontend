@@ -37,7 +37,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <Typography variant="body2" color="text.secondary" sx={{ minWidth: 120 }}>
         {label}
       </Typography>
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+      {/* Final Acceptance 8 ธ.ค. 69: ในแถบข้างหน้าใบงาน (กว้าง ~275 px) ชิปยาวล้นออกนอกจอ 37 px ที่ 1280 — ให้หดและตัดบรรทัดได้ */}
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center" sx={{ minWidth: 0 }}>
         {children}
       </Stack>
     </Stack>
@@ -45,7 +46,16 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 const linkChip = (href: string, label: string, status?: string) => (
-  <Chip key={href} component={Link} href={href} clickable variant="outlined" color="primary" label={status ? `${label} · ${status}` : label} />
+  <Chip
+    key={href}
+    component={Link}
+    href={href}
+    clickable
+    variant="outlined"
+    color="primary"
+    label={status ? `${label} · ${status}` : label}
+    sx={{ maxWidth: "100%", height: "auto", minHeight: 32, "& .MuiChip-label": { whiteSpace: "normal", py: 0.5 } }}
+  />
 );
 
 export default function JobLinksPanel({ jobId, jobStatus }: { jobId: string; jobStatus: string }) {
