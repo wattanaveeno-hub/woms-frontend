@@ -1396,10 +1396,17 @@ export const api = {
       pageSize?: number;
       /** map = เฉพาะฟิลด์ที่หน้าแผนที่ใช้ */
       view?: "map";
+      /** MCH-01.2: เรียงที่เซิร์ฟเวอร์ (คีย์คอลัมน์) */
+      sort?: string;
+      dir?: "asc" | "desc";
     } = {}
   ) => {
     const qs = new URLSearchParams();
     if (params.view) qs.set("view", params.view);
+    if (params.sort) {
+      qs.set("sort", params.sort);
+      qs.set("dir", params.dir ?? "asc");
+    }
     if (params.page) qs.set("page", String(params.page));
     if (params.pageSize) qs.set("pageSize", String(params.pageSize));
     if (params.customerId) qs.set("customerId", params.customerId);

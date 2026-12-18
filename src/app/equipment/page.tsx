@@ -111,6 +111,8 @@ const COLUMNS: { key: ColumnKey; label: string; defaultOn: boolean }[] = [
 ];
 
 const COLUMN_STORAGE_KEY = "woms_equipment_columns";
+// MCH-01.2 (UAT1712 BUG-006): คอลัมน์ที่เรียงทั้งชุดที่เซิร์ฟเวอร์ได้ (ตรงกับ EQUIPMENT_SORT_FIELDS ฝั่ง backend)
+const EQUIPMENT_SORT_KEYS = ["serial", "model", "machineType", "category", "status", "customerName", "warehouse", "supplier", "inboundDate", "installDate"];
 
 // ค่าที่ใช้เรียงของแต่ละคอลัมน์
 function sortValue(it: Equipment, key: ColumnKey): string | number {
@@ -216,7 +218,13 @@ export default function EquipmentPage() {
   const condition = (["NEW", "USED", "DEMO"].includes(f.condition) ? f.condition : "") as "" | "NEW" | "USED" | "DEMO";
   const q = f.q;
   // review L-6: เปลี่ยนตัวกรองแล้วกลับหน้า 1 ใน render เดียวกัน (ยิง API ครั้งเดียว)
-  const [page, setPage] = useServerPage(JSON.stringify([status, warranty, model, zone, category, warehouse, serialState, contractState, pmStatus, dealType, companyWarranty, condition, q]));
+  // MCH-01.2: กดหัวคอลัมน์ = เรียงทั้งชุดที่เซิร์ฟเวอร์ (กดซ้ำสลับ น้อย→มาก / มาก→น้อย)
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const onSort = useCallback(
+    (key: string) => setSort((s) => (s?.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" })),
+    []
+  );
+  const [page, setPage] = useServerPage(JSON.stringify([status, warranty, model, zone, category, warehouse, serialState, contractState, pmStatus, dealType, companyWarranty, condition, q, sort]));
   const setStatus = (v: EquipmentStatus | "") => setF({ status: v });
   const setWarranty = (v: WarrantyStatus | "") => setF({ warranty: v });
   const setModel = (v: string) => setF({ model: v });
@@ -320,6 +328,8 @@ export default function EquipmentPage() {
         q: q || undefined,
         page,
         pageSize,
+        sort: sort?.key,
+        dir: sort?.dir,
       });
       if (seq !== loadSeqRef.current) return;
       setItems(res.items);
@@ -330,7 +340,7 @@ export default function EquipmentPage() {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false);
     }
-  }, [status, warranty, model, zone, category, warehouse, serialState, contractState, pmStatus, dealType, companyWarranty, condition, q, page, pageSize]);
+  }, [status, warranty, model, zone, category, warehouse, serialState, contractState, pmStatus, dealType, companyWarranty, condition, q, page, pageSize, sort]);
 
   useEffect(() => {
     api.getOptions().then(setOptions).catch(() => setOptions(null));
@@ -708,7 +718,7 @@ export default function EquipmentPage() {
         loading={loading}
         error={error}
         onRetry={load}
-        server={{ page, pageSize, total, onPage: setPage, onPageSize: (n) => { setPageSize(n); setPage(1); } }}
+        server={{ page, pageSize, total, onPage: setPage, onPageSize: (n) => { setPageSize(n); setPage(1); }, sort, onSort, sortKeys: EQUIPMENT_SORT_KEYS }}
         onRowClick={(it) => router.push(`/equipment/${it.id}`)}
         emptyTitle="ยังไม่มีเครื่องที่ตรงเงื่อนไข"
         emptyAction={
