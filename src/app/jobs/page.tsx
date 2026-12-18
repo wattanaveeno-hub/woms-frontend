@@ -262,9 +262,14 @@ export default function JobsPage() {
       label: "ทีมช่าง",
       hideBelowLg: true,
       sortValue: (j) => j.technicianTeam || "",
+      // WOMS-UAT-BUG-002: จัดช่างแล้วแต่ช่างไม่มีทีม → "ไม่ระบุทีม" (เดิมขึ้น "ยังไม่จัดช่าง" ทำให้ Admin เข้าใจผิด)
       render: (j) =>
         j.technicianTeam ? (
           j.technicianTeam
+        ) : (j.technicianIds ?? []).length ? (
+          <Typography component="span" sx={{ fontSize: 13, color: "text.secondary" }}>
+            ไม่ระบุทีม
+          </Typography>
         ) : (
           <Typography component="span" sx={{ fontSize: 13, fontWeight: 600, color: "#8a5606" }}>
             ยังไม่จัดช่าง

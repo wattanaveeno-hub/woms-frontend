@@ -248,39 +248,53 @@ export default function QueueForm({
     });
   // FB-17 (Feedback 30/11/69): งานที่ไม่ใช่ติดตั้ง/ส่งเครื่อง — เลือกลูกค้า/สาขาแล้วดึงเครื่องที่อยู่ที่สาขานั้นมาใส่ให้
   //   เฉพาะตอนเปิดคิวใหม่และยังไม่ได้เลือกเครื่องจากคลังเลย · ลบเครื่องที่ไม่เกี่ยวออกได้ตามปกติ
-  const [autoPulled, setAutoPulled] = useState<{ key: string; n: number } | null>(null);
+  // UAT 18 ธ.ค. 69 (WOMS-UAT-BUG-003): เลือกลูกค้าก่อนสาขา → รอบแรกดึงเครื่องทุกสาขา แล้วเปลี่ยนสาขาไม่กรองใหม่
+  //   แก้: จำ id ที่ระบบดึงให้ (ids) · เปลี่ยนลูกค้า/สาขา/ประเภทงาน → เอาเครื่องที่ระบบดึงรอบก่อนออก แล้วดึงตามสาขาใหม่
+  //   ลูกค้าที่มีสาขา: รอให้เลือกสาขาก่อนจึงดึง · เครื่องที่ผู้ใช้เลือกเอง (ไม่อยู่ใน ids) ไม่แตะ และถ้ามีอยู่ไม่ดึงเพิ่ม
+  const [autoPulled, setAutoPulled] = useState<{ key: string; n: number; ids: string[] } | null>(null);
   useEffect(() => {
     if (editing || !v.customerId || !v.jobType || usesStockMachines(v.jobType)) return;
     const key = `${v.customerId}|${v.siteId}|${v.jobType}`;
     if (autoPulled?.key === key) return;
-    if (v.items.some((it) => it.equipmentId)) return;
+    const prevIds = new Set(autoPulled?.ids ?? []);
+    if (v.items.some((it) => it.equipmentId && !prevIds.has(it.equipmentId))) return;
     let alive = true;
-    api
-      .equipmentPicker({ customerId: v.customerId, siteId: v.siteId || undefined, limit: 50 })
-      .then((r) => {
+    (async () => {
+      // ลูกค้าที่มีสาขาแต่ยังไม่เลือกสาขา → ยังไม่ดึง (กันดึงเครื่องข้ามสาขา)
+      if (!v.siteId) {
+        const sites = await api.listCustomerSites(v.customerId).then((r: any) => (Array.isArray(r) ? r : r?.items ?? [])).catch(() => []);
         if (!alive) return;
-        setAutoPulled({ key, n: r.items.length });
-        if (!r.items.length) return;
-        setV((p) =>
-          p.items.some((it) => it.equipmentId)
-            ? p
-            : {
-                ...p,
-                items: [
-                  ...p.items.filter(isFilled),
-                  ...r.items.map((e) => ({
-                    machineType: e.machineType,
-                    model: e.model,
-                    serial: e.hasRealSerial ? e.serial : "",
-                    equipmentId: e.id,
-                    internalCode: e.hasRealSerial ? "" : e.internalCode,
-                    note: "",
-                  })),
-                ],
-              }
-        );
-      })
-      .catch(() => {});
+        if (sites.length) {
+          if (prevIds.size) setV((p) => ({ ...p, items: p.items.filter((it) => !it.equipmentId || !prevIds.has(it.equipmentId)) }));
+          setAutoPulled({ key, n: 0, ids: [] });
+          return;
+        }
+      }
+      const r = await api.equipmentPicker({ customerId: v.customerId, siteId: v.siteId || undefined, limit: 50 });
+      if (!alive) return;
+      const items = v.siteId ? r.items.filter((e: any) => !e.siteId || e.siteId === v.siteId) : r.items;
+      setAutoPulled({ key, n: items.length, ids: items.map((e) => e.id) });
+      setV((p) => {
+        const kept = p.items.filter((it) => !it.equipmentId || !prevIds.has(it.equipmentId));
+        if (kept.some((it) => it.equipmentId)) return { ...p, items: kept };
+        const base = kept.filter(isFilled);
+        if (!items.length) return { ...p, items: base.length ? base : kept };
+        return {
+          ...p,
+          items: [
+            ...base,
+            ...items.map((e) => ({
+              machineType: e.machineType,
+              model: e.model,
+              serial: e.hasRealSerial ? e.serial : "",
+              equipmentId: e.id,
+              internalCode: e.hasRealSerial ? "" : e.internalCode,
+              note: "",
+            })),
+          ],
+        };
+      });
+    })().catch(() => {});
     return () => {
       alive = false;
     };

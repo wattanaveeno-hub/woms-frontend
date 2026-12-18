@@ -25,7 +25,7 @@ import { PmBadge, NeedsSerialBadge } from "@/components/EquipmentBadges";
 import { bangkokToday, fmtDate } from "@/lib/date";
 import { dashboardContractMoney } from "@/lib/contractRules";
 import { FEATURES } from "@/lib/features";
-import { dashboardFetchPlan } from "@/lib/fetchGuards";
+import { dashboardFetchPlan, dashboardSectionAllowed } from "@/lib/fetchGuards";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -559,7 +559,8 @@ export default function DashboardOverview() {
             {jobs ? chart("งานบริการ", refJobs, "นับเฉพาะงานเปิดอยู่และปิดแล้ว (ไม่รวมพักงานและยกเลิก)", jobOpenClosed === 0) : null}
             {quotations && Object.values(quotations).some((n) => n > 0) ? chart("ใบเสนอราคาตามสถานะ", refQuote) : null}
           </Box>
-          <DashboardSummaryCard />
+          {/* WOMS-UAT-BUG-005: สรุปผล (GET /api/dashboard/summary = ส่วน jobs) แสดงเฉพาะบทบาทที่ backend ให้ — STORE/SALE ไม่แสดงกล่องผิดพลาด */}
+          {dashboardSectionAllowed(user?.role, "jobs") ? <DashboardSummaryCard /> : null}
         </>
       )}
     </div>

@@ -108,11 +108,16 @@ export default function DashboardSummaryCard() {
   // ตัวเลือกของตัวกรองโหลดครั้งเดียว
   useEffect(() => {
     api.getOptions().then(setOptions).catch(() => setOptions(null));
+    // WOMS-UAT-BUG-005: รายชื่อช่างต้องมี queue:view (backend routes/users.ts) — ACC ไม่มี → ไม่เรียก (ไม่เกิด 403) และซ่อนตัวกรองช่าง
+    if (!has("queue:view")) {
+      setTechs([]);
+      return;
+    }
     api
       .listTechnicians()
       .then((r) => setTechs(r.items))
       .catch(() => setTechs([]));
-  }, []);
+  }, [has]);
 
   const onExport = async () => {
     if (rangeError) return;
@@ -245,13 +250,15 @@ export default function DashboardSummaryCard() {
         />
         <WomsSelectFilter label="ประเภทงาน" value={jobType} onChange={setJobType} options={options?.jobTypes ?? []} allLabel="ทุกประเภท" />
         <WomsSelectFilter label="ทีมช่าง" value={team} onChange={setTeam} options={options?.teams ?? []} allLabel="ทุกทีม" />
-        <WomsSelectFilter
-          label="ช่าง"
-          value={technicianId}
-          onChange={setTechnicianId}
-          options={techs.map((t) => ({ value: t.id, label: `${t.name}${t.team ? ` · ${t.team}` : ""}` }))}
-          allLabel="ทุกคน"
-        />
+        {has("queue:view") ? (
+          <WomsSelectFilter
+            label="ช่าง"
+            value={technicianId}
+            onChange={setTechnicianId}
+            options={techs.map((t) => ({ value: t.id, label: `${t.name}${t.team ? ` · ${t.team}` : ""}` }))}
+            allLabel="ทุกคน"
+          />
+        ) : null}
       </WomsFilterPanel>
 
       {/* แถบโหลดระหว่างเปลี่ยนตัวกรอง — ตัวเลขเดิมถูกทำให้จางลง ไม่ให้เข้าใจผิดว่าเป็นผลของตัวกรองใหม่ */}
